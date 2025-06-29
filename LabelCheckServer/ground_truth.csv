@@ -1,0 +1,11 @@
+﻿filename,ground_truth_text,totalCarb,satFat,sodium,transFat,category
+image1.jpg,"Total Carbohydrate 13g; Sat. Fat 0g; Sodium 55mg; Trans Fat 0g",13,0,55,0,YELLOW
+image2.jpg,"Total Carbohydrate 15g; Sat. Fat 1.2g; Sodium 64mg; Trans Fat 0.01g",15,1.2,64,0.01,RED
+image3.jpg,"Total Carbohydrate 28g; Sat. Fat 1g; Sodium 40mg; Trans Fat 0g",28,1,40,0,RED
+image4.jpg,"Total Carbohydrate 12g; Sat. Fat 1g; Sodium 26mg; Trans Fat 0g",12,1,26,0,YELLOW
+image5.jpg,"Total Carbohydrate 23g; Sat. Fat 1g; Sodium 60mg; Trans Fat 0g",23,1,60,0,RED
+image6.jpg,"Total Carbohydrate 16g; Sat. Fat 2.2g; Sodium 103mg; Trans Fat 0.05g",16,2.2,103,0.05,RED
+image7.jpg,"Total Carbohydrate 35g; Sat. Fat 3.5g; Sodium 140mg; Trans Fat 0g",35,3.5,140,0,RED
+image8.jpg,"Total Carbohydrate 35g; Sat. Fat 4g; Sodium 100mg; Trans Fat 0g",35,4,100,0,RED
+image9.jpg,"Total Carbohydrate 14g; Sat. Fat 1g; Sodium 36mg; Trans Fat 0g",14,1,36,0,YELLOW
+image10.jpg,"Total Carbohydrate 34g; Sat. Fat 4.5g; Sodium 95mg; Trans Fat 0g",34,4.5,95,0,RED

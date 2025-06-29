@@ -1,0 +1,148 @@
+// LabelCheckServer/index.js
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const multer = require('multer');
+const sharp = require('sharp');
+const vision = require('@google-cloud/vision');
+const path = require('path');
+const stringSimilarity = require('string-similarity');
+
+const categories = require('./categories');
+const classifySingleNutrient = require('./classifySingle');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Initialize Google Cloud Vision client
+const gcvClient = new vision.ImageAnnotatorClient({
+  keyFilename: path.join(__dirname, 'gcv_key.json'),
+});
+
+app.use(cors());
+
+// Configure multer to accept a single image upload
+const upload = multer({ storage: multer.memoryStorage() });
+
+app.post('/scan', upload.single('labelImage'), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'No image uploaded.' });
+  }
+
+  try {
+    // ─── 1) Preprocess the raw upload into `buffer` ─────────────────
+    const buffer = await sharp(req.file.buffer)
+      .grayscale()                                       // optional
+      .resize({ width: 1000, fit: sharp.fit.inside })    // optional
+      .toBuffer();
+    // ────────────────────────────────────────────────────────────────
+
+    // ─── 2) Perform OCR via Google Cloud Vision ────────────────────
+    const [result] = await gcvClient.textDetection({ image: { content: buffer } });
+    const text     = result.fullTextAnnotation?.text || '';
+    console.log('GCV OCR TEXT:\n', text);
+    // ────────────────────────────────────────────────────────────────
+
+    // ─── 3) Split into lines & define helpers ──────────────────────
+    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+    function findLineIdx(labels) {
+      let best = { idx: -1, rating: 0 };
+      for (let i = 0; i < lines.length; i++) {
+        const { bestMatch } = stringSimilarity.findBestMatch(
+          lines[i].toLowerCase(),
+          labels.map(l => l.toLowerCase())
+        );
+        if (bestMatch.rating > best.rating) {
+          best = { idx: i, rating: bestMatch.rating };
+        }
+      }
+      return best.rating > 0.5 ? best.idx : -1;
+    }
+
+    function extract(lines, idx, unit) {
+      if (idx < 0) return null;
+      const patNumFirst  = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${unit}`, 'i');
+      const patUnitFirst = new RegExp(`${unit}\\s*(\\d+(?:\\.\\d+)?)`, 'i');
+
+      for (const pat of [patNumFirst, patUnitFirst]) {
+        let m = lines[idx].match(pat);
+        if (m) return parseFloat(m[1]);
+        m = lines[idx + 1]?.match(pat);
+        if (m) return parseFloat(m[1]);
+      }
+
+      if (lines[idx].toLowerCase().includes(unit)) {
+        const m = lines[idx + 1]?.match(/(\d+(?:\.\d+)?)/);
+        if (m) return parseFloat(m[1]);
+      }
+
+      return null;
+    }
+    // ────────────────────────────────────────────────────────────────
+
+    // ─── 4) Extract each nutrient ───────────────────────────────────
+    const totalCarbIdx = findLineIdx(['Total Carbohydrate','Total Carb']);
+    const totalCarb    = extract(lines, totalCarbIdx, 'g');
+
+    const sodiumIdx    = findLineIdx(['Sodium']);
+    const sodium       = extract(lines, sodiumIdx, 'mg');
+
+    const satFatIdx    = findLineIdx(['Saturated Fat','Sat Fat','Sat. Fat']);
+    const satFat       = extract(lines, satFatIdx, 'g');
+
+    const transIdx     = findLineIdx(['Trans Fat']);
+    const transFat     = extract(lines, transIdx, 'g') ?? 0;
+    // ────────────────────────────────────────────────────────────────
+
+    // ─── 5) Classify & respond ────────────────────────────────────
+    const raw = { totalCarb, sodium, satFat, transFat };
+    const { individual, overall } = classifyOverall(raw);
+
+    return res.json({
+      ...raw,
+      compliance: {
+        totalCarb: individual.totalCarb === 'GREEN',
+        sodium:    individual.sodium   === 'GREEN',
+        satFat:    individual.satFat   === 'GREEN',
+        transFat:  individual.transFat === 'GREEN',
+      },
+      category: overall,
+      detail:   individual
+    });
+    // ────────────────────────────────────────────────────────────────
+
+  } catch (err) {
+    console.error('Scan error:', err);
+    return res.status(500).json({ error: 'OCR failed.', details: err.message });
+  }
+});
+
+app.get('/ping', (req, res) => {
+  res.json({ message: 'pong' });
+});
+
+// Severity ranking
+const severity = { GREEN: 1, YELLOW: 2, RED: 3, UNCLASSIFIED: 0 };
+
+function classifyOverall({ totalCarb, sodium, satFat, transFat }) {
+  const individual = {
+    totalCarb: classifySingleNutrient(totalCarb, 'totalCarb'),
+    sodium:    classifySingleNutrient(sodium,    'sodium'),
+    satFat:    classifySingleNutrient(satFat,    'satFat'),
+    transFat:  classifySingleNutrient(transFat,  'transFat'),
+  };
+
+  // Pick the worst category among nutrients
+  const worst = Object.values(individual).reduce(
+    (worstCat, currentCat) =>
+      severity[currentCat] > severity[worstCat] ? currentCat : worstCat,
+    'GREEN'
+  );
+
+  return { individual, overall: worst };
+}
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
