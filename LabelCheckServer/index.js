@@ -10,6 +10,9 @@ const stringSimilarity = require('string-similarity');
 
 const categories = require('./categories');
 const classifySingleNutrient = require('./classifySingle');
+const { initializeDatabase } = require('./models');
+const authRoutes = require('./routes/auth');
+const { authenticateToken, requireRole } = require('./middleware/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,11 +23,16 @@ const gcvClient = new vision.ImageAnnotatorClient({
 });
 
 app.use(cors());
+app.use(express.json());
+
+// Authentication routes
+app.use('/auth', authRoutes);
 
 // Configure multer to accept a single image upload
 const upload = multer({ storage: multer.memoryStorage() });
 
-app.post('/scan', upload.single('labelImage'), async (req, res) => {
+// Protected scan endpoint - requires authentication
+app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No image uploaded.' });
   }
@@ -108,7 +116,13 @@ app.post('/scan', upload.single('labelImage'), async (req, res) => {
         transFat:  individual.transFat === 'GREEN',
       },
       category: overall,
-      detail:   individual
+      detail:   individual,
+      user: {
+        id: req.user.id,
+        username: req.user.username,
+        role: req.user.role,
+        school: req.user.school
+      }
     });
     // ────────────────────────────────────────────────────────────────
 
@@ -118,6 +132,7 @@ app.post('/scan', upload.single('labelImage'), async (req, res) => {
   }
 });
 
+// Health check endpoint
 app.get('/ping', (req, res) => {
   res.json({ message: 'pong' });
 });
@@ -143,6 +158,19 @@ function classifyOverall({ totalCarb, sodium, satFat, transFat }) {
   return { individual, overall: worst };
 }
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+// Start server after database initialization
+async function startServer() {
+  try {
+    // Initialize database and wait for it to complete
+    await initializeDatabase();
+    
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+}
+
+startServer();
