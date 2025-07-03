@@ -10,7 +10,7 @@ const stringSimilarity = require('string-similarity');
 
 const categories = require('./categories');
 const classifySingleNutrient = require('./classifySingle');
-const { initializeDatabase } = require('./models');
+const { initializeDatabase, User, ScanHistory } = require('./models');
 const authRoutes = require('./routes/auth');
 const { authenticateToken, requireRole } = require('./middleware/auth');
 
@@ -49,6 +49,16 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
     const [result] = await gcvClient.textDetection({ image: { content: buffer } });
     const text     = result.fullTextAnnotation?.text || '';
     console.log('GCV OCR TEXT:\n', text);
+    // ────────────────────────────────────────────────────────────────
+
+    // ─── 2.5) Check for empty OCR text ──────────────────────────────
+    if (!text || !text.trim()) {
+      return res.status(400).json({
+        error: 'No nutrition facts detected',
+        message: 'No nutrition label found in this image. Please ensure the nutrition facts panel is clearly visible and try again.',
+        suggestion: 'Make sure the image contains a nutrition facts label and is well-lit with clear text.'
+      });
+    }
     // ────────────────────────────────────────────────────────────────
 
     // ─── 3) Split into lines & define helpers ──────────────────────
@@ -100,12 +110,97 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
     const satFat       = extract(lines, satFatIdx, 'g');
 
     const transIdx     = findLineIdx(['Trans Fat']);
-    const transFat     = extract(lines, transIdx, 'g') ?? 0;
+    const transFat     = extract(lines, transIdx, 'g');
+
+    // ─── 4.5) Check if nutrition facts were detected ────────────────
+    // Check if any nutrition facts were extracted
+    const hasNutritionFacts = totalCarb !== null || sodium !== null || satFat !== null || transFat !== null;
+
+    // Check if OCR text contains nutrition-related keywords
+    const nutritionKeywords = [
+      'nutrition facts', 'nutrition information', 'nutritional information',
+      'calories', 'total fat', 'saturated fat', 'trans fat', 'sodium', 
+      'carbohydrate', 'carbohydrates', 'total carb', 'serving size',
+      'servings per container', 'amount per serving', 'daily value',
+      '% daily value', '%dv', 'protein', 'dietary fiber'
+    ];
+    
+    const textLower = text.toLowerCase();
+    const hasNutritionKeywords = nutritionKeywords.some(keyword => 
+      textLower.includes(keyword.toLowerCase())
+    );
+
+    // If no nutrition facts found and no nutrition keywords detected, return error
+    if (!hasNutritionFacts && !hasNutritionKeywords) {
+      return res.status(400).json({ 
+        error: 'No nutrition facts detected',
+        message: 'No nutrition label found in this image. Please ensure the nutrition facts panel is clearly visible and try again.',
+        suggestion: 'Make sure the image contains a nutrition facts label and is well-lit with clear text.'
+      });
+    }
+
+    // If keywords found but no actual nutrition values extracted, return different error
+    if (hasNutritionKeywords && !hasNutritionFacts) {
+      return res.status(400).json({ 
+        error: 'Nutrition label unclear',
+        message: 'A nutrition label was detected but the values could not be read clearly. Please try taking a clearer photo.',
+        suggestion: 'Ensure good lighting, focus, and that the nutrition facts panel is not blurry or obscured.'
+      });
+    }
     // ────────────────────────────────────────────────────────────────
 
     // ─── 5) Classify & respond ────────────────────────────────────
     const raw = { totalCarb, sodium, satFat, transFat };
     const { individual, overall } = classifyOverall(raw);
+
+    // Check for missing fields
+    const nutrientFields = ['totalCarb', 'sodium', 'satFat', 'transFat'];
+    const missingFields = nutrientFields.filter(f => raw[f] == null);
+    const presentFields = nutrientFields.filter(f => raw[f] != null);
+
+    if (missingFields.length > 0 && missingFields.length <= 2 && presentFields.length > 0) {
+      return res.json({
+        ...raw,
+        warning: 'Some fields are missing',
+        missingFields,
+        compliance: {
+          totalCarb: individual.totalCarb === 'GREEN',
+          sodium:    individual.sodium   === 'GREEN',
+          satFat:    individual.satFat   === 'GREEN',
+          transFat:  individual.transFat === 'GREEN',
+        },
+        category: overall,
+        detail:   individual,
+        user: {
+          id: req.user.id,
+          username: req.user.username,
+          role: req.user.role,
+          school: req.user.school
+        }
+      });
+    }
+
+    // Save scan history for logged-in users (not anonymous)
+    if (req.user && req.user.role !== 'anonymous') {
+      await ScanHistory.create({
+        userId: req.user.id,
+        school: req.user.school || null,
+        foodName: req.body.foodName || null,
+        timestamp: new Date(),
+        scanResult: {
+          ...raw,
+          compliance: {
+            totalCarb: individual.totalCarb === 'GREEN',
+            sodium:    individual.sodium   === 'GREEN',
+            satFat:    individual.satFat   === 'GREEN',
+            transFat:  individual.transFat === 'GREEN',
+          },
+          category: overall,
+          detail: individual,
+        },
+        imageUri: req.body.imageUri || null,
+      });
+    }
 
     return res.json({
       ...raw,

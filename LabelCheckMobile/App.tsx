@@ -1,17 +1,21 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { ActivityIndicator, View, StyleSheet, Text } from 'react-native';
 
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
+import MoreScreen from './src/screens/MoreScreen';
 import ScanScreen from './ScanScreen';
+import HistoryScreen from './src/screens/HistoryScreen';
+import SchoolsScreen from './src/screens/SchoolsScreen';
+import MapScreen from './src/screens/MapScreen';
 
-const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
 
 const AppNavigator: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -21,20 +25,55 @@ const AppNavigator: React.FC = () => {
     );
   }
 
+  if (!isAuthenticated) {
+    return (
+      <NavigationContainer>
+        <LoginScreen />
+      </NavigationContainer>
+    );
+  }
+
+  // Determine which tabs to show based on role
+  const isSuperadmin = user?.role === 'superadmin';
+  const isAdmin = user?.role === 'admin';
+  // Guest or anonymous: show History, not Schools
+
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {isAuthenticated ? (
-          // Authenticated stack
-          <>
-            <Stack.Screen name="Home" component={HomeScreen} />
-            <Stack.Screen name="Scan" component={ScanScreen} />
-          </>
+      <Tab.Navigator
+        screenOptions={({ route }) => ({
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => {
+            // Use emoji as fallback for icons
+            switch (route.name) {
+              case 'Home':
+                return <Text style={{ fontSize: size }}>🏠</Text>;
+              case 'History':
+                return <Text style={{ fontSize: size }}>📜</Text>;
+              case 'Schools':
+                return <Text style={{ fontSize: size }}>🏫</Text>;
+              case 'Scan':
+                return <Text style={{ fontSize: size }}>📷</Text>;
+              case 'Map':
+                return <Text style={{ fontSize: size }}>🗺️</Text>;
+              case 'More':
+                return <Text style={{ fontSize: size }}>☰</Text>;
+              default:
+                return null;
+            }
+          },
+        })}
+      >
+        <Tab.Screen name="Home" component={HomeScreen} />
+        {isSuperadmin ? (
+          <Tab.Screen name="Schools" component={SchoolsScreen} />
         ) : (
-          // Auth stack
-          <Stack.Screen name="Login" component={LoginScreen} />
+          <Tab.Screen name="History" component={HistoryScreen} />
         )}
-      </Stack.Navigator>
+        <Tab.Screen name="Scan" component={ScanScreen} />
+        <Tab.Screen name="Map" component={MapScreen} />
+        <Tab.Screen name="More" component={MoreScreen} />
+      </Tab.Navigator>
     </NavigationContainer>
   );
 };

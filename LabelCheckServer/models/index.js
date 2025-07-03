@@ -1,5 +1,6 @@
 const sequelize = require('../config/database');
 const User = require('./User');
+const ScanHistory = require('./ScanHistory');
 
 // Initialize database and sync models
 const initializeDatabase = async () => {
@@ -68,5 +69,6 @@ const createDefaultUsers = async () => {
 module.exports = {
   sequelize,
   User,
+  ScanHistory,
   initializeDatabase
 }; 

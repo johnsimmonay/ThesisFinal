@@ -57,6 +57,11 @@ export const authAPI = {
     const response = await api.get('/auth/profile');
     return response.data;
   },
+
+  getSchools: async () => {
+    const response = await api.get('/auth/schools');
+    return response.data;
+  },
 };
 
 // Scan API calls
@@ -74,6 +79,22 @@ export const scanAPI = {
         'Content-Type': 'multipart/form-data',
       },
     });
+    return response.data;
+  },
+  getHistory: async () => {
+    const response = await api.get('/auth/history');
+    return response.data;
+  },
+  saveResult: async (scanResult, foodName) => {
+    // Save scan result to backend with foodName
+    const response = await api.post('/scan', {
+      ...scanResult,
+      foodName,
+    });
+    return response.data;
+  },
+  updateFoodName: async (id, foodName) => {
+    const response = await api.patch(`/auth/history/${id}`, { foodName });
     return response.data;
   },
 };
@@ -97,6 +118,13 @@ export const storage = {
   clearAuthData: async () => {
     await AsyncStorage.removeItem('authToken');
     await AsyncStorage.removeItem('userData');
+  },
+  getGuestHistory: async () => {
+    const data = await AsyncStorage.getItem('guestScanHistory');
+    return data ? JSON.parse(data) : [];
+  },
+  saveGuestHistory: async (history) => {
+    await AsyncStorage.setItem('guestScanHistory', JSON.stringify(history));
   },
 };
 

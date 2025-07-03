@@ -1,5 +1,5 @@
 const express = require('express');
-const { User } = require('../models');
+const { User, ScanHistory } = require('../models');
 const { authenticateToken, generateToken } = require('../middleware/auth');
 
 const router = express.Router();
@@ -107,6 +107,61 @@ router.get('/profile', authenticateToken, async (req, res) => {
 // Logout endpoint (client-side token removal)
 router.post('/logout', authenticateToken, (req, res) => {
   res.json({ message: 'Logout successful' });
+});
+
+// GET /history - get scan history (admin: own school, superadmin: all or by school)
+router.get('/history', authenticateToken, async (req, res) => {
+  try {
+    let where = {};
+    if (req.user.role === 'admin') {
+      where.school = req.user.school;
+    } else if (req.user.role === 'superadmin' && req.query.school) {
+      where.school = req.query.school;
+    }
+    const history = await ScanHistory.findAll({
+      where,
+      order: [['timestamp', 'DESC']],
+    });
+    res.json(history);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch history', details: err.message });
+  }
+});
+
+// GET /schools - list all schools (superadmin only)
+router.get('/schools', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
+  try {
+    const schools = await User.findAll({
+      where: { role: 'admin' },
+      attributes: ['school', 'location'],
+    });
+    res.json(schools);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch schools', details: err.message });
+  }
+});
+
+// PATCH /history/:id - update foodName for a scan history entry
+router.patch('/history/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { foodName } = req.body;
+    const entry = await ScanHistory.findByPk(id);
+    if (!entry) return res.status(404).json({ error: 'Entry not found' });
+    // Only allow if superadmin, or admin and owns the school
+    if (
+      req.user.role !== 'superadmin' &&
+      !(req.user.role === 'admin' && entry.school === req.user.school)
+    ) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    entry.foodName = foodName;
+    await entry.save();
+    res.json({ success: true, entry });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update entry', details: err.message });
+  }
 });
 
 module.exports = router; 

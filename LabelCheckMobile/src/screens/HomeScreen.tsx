@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Image,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
@@ -13,20 +14,24 @@ import { useAuth } from '../contexts/AuthContext';
 const HomeScreen: React.FC = () => {
   const { user, logout } = useAuth();
   const navigation = useNavigation();
-
-  const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Logout', style: 'destructive', onPress: logout },
-      ]
-    );
-  };
+  const [activeTab, setActiveTab] = useState('deped');
 
   const navigateToScan = () => {
     navigation.navigate('Scan' as never);
+  };
+
+  const navigateToHistory = () => {
+    // TODO: Navigate to history screen
+    console.log('Navigate to history');
+  };
+
+  const navigateToMap = () => {
+    // TODO: Navigate to map screen
+    console.log('Navigate to map');
+  };
+
+  const navigateToMore = () => {
+    navigation.navigate('More' as never);
   };
 
   const getRoleDisplayName = (role: string) => {
@@ -52,81 +57,202 @@ const HomeScreen: React.FC = () => {
     }
   };
 
-  return (
-    <ScrollView style={styles.container}>
-      <View style={styles.content}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>LabelCheck</Text>
-          <Text style={styles.subtitle}>Food Label Compliance Scanner</Text>
-        </View>
-
-        {/* User Info Card */}
-        <View style={styles.userCard}>
-          <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user?.username}</Text>
-            <Text style={styles.userRole}>{getRoleDisplayName(user?.role || '')}</Text>
-            {user?.school && (
-              <Text style={styles.userSchool}>{user.school}</Text>
-            )}
-            {user?.location && (
-              <Text style={styles.userLocation}>{user.location}</Text>
-            )}
-          </View>
-          
-          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-            <Text style={styles.logoutButtonText}>Logout</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Welcome Message */}
-        <View style={styles.welcomeCard}>
-          <Text style={styles.welcomeText}>{getWelcomeMessage()}</Text>
-        </View>
-
-        {/* Quick Actions */}
-        <View style={styles.actionsCard}>
-          <Text style={styles.actionsTitle}>Quick Actions</Text>
-          
-          <TouchableOpacity style={styles.actionButton} onPress={navigateToScan}>
-            <Text style={styles.actionButtonText}>📷 Scan Food Label</Text>
-          </TouchableOpacity>
-
-          {user?.role !== 'anonymous' && (
-            <TouchableOpacity style={styles.actionButton}>
-              <Text style={styles.actionButtonText}>📊 View Scan History</Text>
-            </TouchableOpacity>
-          )}
-
-          {user?.role === 'superadmin' && (
-            <TouchableOpacity style={styles.actionButton}>
-              <Text style={styles.actionButtonText}>🏫 Manage Schools</Text>
-            </TouchableOpacity>
-          )}
-
-          {user?.role === 'admin' && (
-            <TouchableOpacity style={styles.actionButton}>
-              <Text style={styles.actionButtonText}>📋 Export Reports</Text>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity style={styles.actionButton}>
-            <Text style={styles.actionButtonText}>⚙️ Settings</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Feature Info */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>How it works</Text>
-          <Text style={styles.infoText}>
-            1. Take a photo of a food label{'\n'}
-            2. Our AI analyzes the nutrition facts{'\n'}
-            3. Get instant compliance results{'\n'}
-            4. View detailed breakdown by nutrient
+  const renderLearnSection = () => (
+    <View style={styles.learnCard}>
+      <Text style={styles.sectionTitle}>Learn</Text>
+      
+      {/* Tab Navigation */}
+      <View style={styles.tabContainer}>
+        <TouchableOpacity 
+          style={[styles.tab, activeTab === 'deped' && styles.activeTab]}
+          onPress={() => setActiveTab('deped')}
+        >
+          <Text style={[styles.tabText, activeTab === 'deped' && styles.activeTabText]}>
+            DepEd Order
           </Text>
-        </View>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={[styles.tab, activeTab === 'categories' && styles.activeTab]}
+          onPress={() => setActiveTab('categories')}
+        >
+          <Text style={[styles.tabText, activeTab === 'categories' && styles.activeTabText]}>
+            Categories
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={[styles.tab, activeTab === 'examples' && styles.activeTab]}
+          onPress={() => setActiveTab('examples')}
+        >
+          <Text style={[styles.tabText, activeTab === 'examples' && styles.activeTabText]}>
+            Examples
+          </Text>
+        </TouchableOpacity>
       </View>
-    </ScrollView>
+
+      {/* Tab Content */}
+      <View style={styles.tabContent}>
+        {activeTab === 'deped' && (
+          <View>
+            <Text style={styles.tabContentTitle}>DepEd Order No. 13 s. 2017</Text>
+            <Text style={styles.tabContentText}>
+              Guidelines on Healthy Food and Beverage Choices in Schools and in DepEd Offices
+            </Text>
+            <TouchableOpacity style={styles.linkButton}>
+              <Text style={styles.linkButtonText}>📄 Read Full Document</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {activeTab === 'categories' && (
+          <View>
+            <Text style={styles.tabContentTitle}>Food Categories</Text>
+            
+            <View style={styles.categoryItem}>
+              <View style={[styles.categoryIndicator, { backgroundColor: '#4CAF50' }]} />
+              <View style={styles.categoryContent}>
+                <Text style={styles.categoryTitle}>GREEN - Always Available</Text>
+                <Text style={styles.categoryDescription}>
+                  Foods that meet all nutritional standards and can be sold anytime
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.categoryItem}>
+              <View style={[styles.categoryIndicator, { backgroundColor: '#FFC107' }]} />
+              <View style={styles.categoryContent}>
+                <Text style={styles.categoryTitle}>YELLOW - Sometimes Available</Text>
+                <Text style={styles.categoryDescription}>
+                  Foods that can be sold occasionally with restrictions
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.categoryItem}>
+              <View style={[styles.categoryIndicator, { backgroundColor: '#F44336' }]} />
+              <View style={styles.categoryContent}>
+                <Text style={styles.categoryTitle}>RED - Not Allowed</Text>
+                <Text style={styles.categoryDescription}>
+                  Foods that do not meet nutritional standards and are prohibited
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {activeTab === 'examples' && (
+          <View>
+            <Text style={styles.tabContentTitle}>Example Foods</Text>
+            
+            <View style={styles.exampleItem}>
+              <View style={[styles.exampleImage, { backgroundColor: '#4CAF50' }]}>
+                <Text style={styles.exampleImageText}>🥗</Text>
+              </View>
+              <View style={styles.exampleContent}>
+                <Text style={styles.exampleTitle}>Fresh Fruits</Text>
+                <Text style={styles.exampleDescription}>GREEN - Always available</Text>
+              </View>
+            </View>
+
+            <View style={styles.exampleItem}>
+              <View style={[styles.exampleImage, { backgroundColor: '#FFC107' }]}>
+                <Text style={styles.exampleImageText}>🍪</Text>
+              </View>
+              <View style={styles.exampleContent}>
+                <Text style={styles.exampleTitle}>Low-fat Cookies</Text>
+                <Text style={styles.exampleDescription}>YELLOW - Sometimes available</Text>
+              </View>
+            </View>
+
+            <View style={styles.exampleItem}>
+              <View style={[styles.exampleImage, { backgroundColor: '#F44336' }]}>
+                <Text style={styles.exampleImageText}>🍫</Text>
+              </View>
+              <View style={styles.exampleContent}>
+                <Text style={styles.exampleTitle}>Chocolate Candies</Text>
+                <Text style={styles.exampleDescription}>RED - Not allowed</Text>
+              </View>
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
+  const renderAnonymousContent = () => (
+    <View style={styles.anonymousCard}>
+      <Text style={styles.sectionTitle}>How to Report</Text>
+      <Text style={styles.anonymousText}>
+        As a guest user, you can help improve food safety by reporting non-compliant products.
+      </Text>
+      
+      <TouchableOpacity style={styles.wizardButton} onPress={navigateToScan}>
+        <Text style={styles.wizardButtonText}>📷 Start Report Wizard</Text>
+      </TouchableOpacity>
+      
+      <Text style={styles.anonymousNote}>
+        Your reports will be reviewed by administrators and contribute to food safety monitoring.
+      </Text>
+    </View>
+  );
+
+  const renderAdminContent = () => (
+    <View style={styles.adminCard}>
+      <Text style={styles.sectionTitle}>Quick Actions</Text>
+      
+      <TouchableOpacity style={styles.quickActionButton} onPress={navigateToScan}>
+        <Text style={styles.quickActionText}>📷 Scanner</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.quickActionButton} onPress={navigateToHistory}>
+        <Text style={styles.quickActionText}>📊 History</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.quickActionButton} onPress={navigateToMap}>
+        <Text style={styles.quickActionText}>🗺️ Map</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.title}>LabelCheck</Text>
+        <Text style={styles.subtitle}>Food Label Compliance Scanner</Text>
+      </View>
+
+      <ScrollView style={styles.scrollView}>
+        <View style={styles.content}>
+          {/* User Info Card */}
+          <View style={styles.userCard}>
+            <View style={styles.userInfo}>
+              <Text style={styles.userName}>{user?.username}</Text>
+              <Text style={styles.userRole}>{getRoleDisplayName(user?.role || '')}</Text>
+              {user?.school && (
+                <Text style={styles.userSchool}>{user.school}</Text>
+              )}
+              {user?.location && (
+                <Text style={styles.userLocation}>{user.location}</Text>
+              )}
+            </View>
+            <TouchableOpacity style={styles.moreButton} onPress={navigateToMore}>
+              <Text style={styles.moreButtonText}>More</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Welcome Message */}
+          <View style={styles.welcomeCard}>
+            <Text style={styles.welcomeText}>{getWelcomeMessage()}</Text>
+          </View>
+
+          {/* Learn Section - Always visible */}
+          {renderLearnSection()}
+
+          {/* Role-based content */}
+          {user?.role === 'anonymous' ? renderAnonymousContent() : renderAdminContent()}
+        </View>
+      </ScrollView>
+    </View>
   );
 };
 
@@ -135,13 +261,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8f9fa',
   },
-  content: {
-    padding: 20,
-  },
   header: {
     alignItems: 'center',
-    marginBottom: 24,
-    marginTop: 20,
+    paddingHorizontal: 20,
+    paddingTop: 50,
+    paddingBottom: 20,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e9ecef',
   },
   title: {
     fontSize: 28,
@@ -152,6 +279,12 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: '#666',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    padding: 20,
   },
   userCard: {
     backgroundColor: '#fff',
@@ -194,17 +327,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#999',
   },
-  logoutButton: {
-    backgroundColor: '#ff3b30',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 6,
-  },
-  logoutButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '500',
-  },
   welcomeCard: {
     backgroundColor: '#e3f2fd',
     borderRadius: 12,
@@ -218,7 +340,13 @@ const styles = StyleSheet.create({
     color: '#1565c0',
     lineHeight: 20,
   },
-  actionsCard: {
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 16,
+  },
+  learnCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
     padding: 20,
@@ -232,13 +360,175 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  actionsTitle: {
-    fontSize: 18,
+  tabContainer: {
+    flexDirection: 'row',
+    marginBottom: 20,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+    padding: 4,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  activeTab: {
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#666',
+  },
+  activeTabText: {
+    color: '#007AFF',
+    fontWeight: '600',
+  },
+  tabContent: {
+    minHeight: 200,
+  },
+  tabContentTitle: {
+    fontSize: 16,
     fontWeight: '600',
     color: '#1a1a1a',
+    marginBottom: 8,
+  },
+  tabContentText: {
+    fontSize: 14,
+    color: '#666',
+    lineHeight: 20,
     marginBottom: 16,
   },
-  actionButton: {
+  linkButton: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  linkButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  categoryItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  categoryIndicator: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    marginRight: 12,
+  },
+  categoryContent: {
+    flex: 1,
+  },
+  categoryTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 2,
+  },
+  categoryDescription: {
+    fontSize: 12,
+    color: '#666',
+    lineHeight: 16,
+  },
+  exampleItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  exampleImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  exampleImageText: {
+    fontSize: 24,
+  },
+  exampleContent: {
+    flex: 1,
+  },
+  exampleTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 2,
+  },
+  exampleDescription: {
+    fontSize: 12,
+    color: '#666',
+  },
+  anonymousCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  anonymousText: {
+    fontSize: 14,
+    color: '#666',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  wizardButton: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  wizardButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  anonymousNote: {
+    fontSize: 12,
+    color: '#999',
+    fontStyle: 'italic',
+    textAlign: 'center',
+  },
+  adminCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  quickActionButton: {
     backgroundColor: '#f8f9fa',
     borderRadius: 8,
     padding: 16,
@@ -246,35 +536,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e9ecef',
   },
-  actionButtonText: {
+  quickActionText: {
     fontSize: 16,
     color: '#1a1a1a',
     fontWeight: '500',
   },
-  infoCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+  moreButton: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+    padding: 12,
+    alignItems: 'center',
   },
-  infoTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+  moreButtonText: {
     color: '#1a1a1a',
-    marginBottom: 12,
-  },
-  infoText: {
     fontSize: 14,
-    color: '#666',
-    lineHeight: 20,
+    fontWeight: '500',
   },
 });
 
