@@ -10,6 +10,7 @@ import MoreScreen from './src/screens/MoreScreen';
 import ScanScreen from './ScanScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import SchoolsScreen from './src/screens/SchoolsScreen';
+import ReportsScreen from './src/screens/ReportsScreen';
 import MapScreen from './src/screens/MapScreen';
 
 const Tab = createBottomTabNavigator();
@@ -20,7 +21,8 @@ const AppNavigator: React.FC = () => {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#6366f1" />
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
   }
@@ -43,36 +45,78 @@ const AppNavigator: React.FC = () => {
       <Tab.Navigator
         screenOptions={({ route }) => ({
           headerShown: false,
-          tabBarIcon: ({ color, size }) => {
-            // Use emoji as fallback for icons
+          tabBarStyle: styles.tabBar,
+          tabBarActiveTintColor: '#6366f1',
+          tabBarInactiveTintColor: '#9ca3af',
+          tabBarLabelStyle: styles.tabBarLabel,
+          tabBarIcon: ({ color, size, focused }) => {
+            // Use emoji as fallback for icons with better styling
+            const iconStyle = {
+              fontSize: size,
+              opacity: focused ? 1 : 0.7,
+            };
+            
             switch (route.name) {
               case 'Home':
-                return <Text style={{ fontSize: size }}>🏠</Text>;
+                return <Text style={[iconStyle, { color }]}>🏠</Text>;
               case 'History':
-                return <Text style={{ fontSize: size }}>📜</Text>;
+                return <Text style={[iconStyle, { color }]}>📜</Text>;
               case 'Schools':
-                return <Text style={{ fontSize: size }}>🏫</Text>;
+                return <Text style={[iconStyle, { color }]}>🏫</Text>;
+              case 'Reports':
+                return <Text style={[iconStyle, { color }]}>📋</Text>;
               case 'Scan':
-                return <Text style={{ fontSize: size }}>📷</Text>;
+                return <Text style={[iconStyle, { color }]}>📷</Text>;
               case 'Map':
-                return <Text style={{ fontSize: size }}>🗺️</Text>;
+                return <Text style={[iconStyle, { color }]}>🗺️</Text>;
               case 'More':
-                return <Text style={{ fontSize: size }}>☰</Text>;
+                return <Text style={[iconStyle, { color }]}>☰</Text>;
               default:
                 return null;
             }
           },
         })}
       >
-        <Tab.Screen name="Home" component={HomeScreen} />
+        <Tab.Screen 
+          name="Home" 
+          component={HomeScreen}
+          options={{ tabBarLabel: 'Home' }}
+        />
         {isSuperadmin ? (
-          <Tab.Screen name="Schools" component={SchoolsScreen} />
+          <>
+            <Tab.Screen 
+              name="Schools" 
+              component={SchoolsScreen}
+              options={{ tabBarLabel: 'Schools' }}
+            />
+            <Tab.Screen 
+              name="Reports" 
+              component={ReportsScreen}
+              options={{ tabBarLabel: 'Reports' }}
+            />
+          </>
         ) : (
-          <Tab.Screen name="History" component={HistoryScreen} />
+          <Tab.Screen 
+            name="History" 
+            component={HistoryScreen}
+            options={{ tabBarLabel: 'History' }}
+          />
         )}
-        <Tab.Screen name="Scan" component={ScanScreen} />
-        <Tab.Screen name="Map" component={MapScreen} />
-        <Tab.Screen name="More" component={MoreScreen} />
+        <Tab.Screen 
+          name="Scan" 
+          component={ScanScreen}
+          options={{ tabBarLabel: 'Scan' }}
+        />
+        <Tab.Screen 
+          name="Map" 
+          component={MapScreen}
+          options={{ tabBarLabel: 'Map' }}
+        />
+        <Tab.Screen 
+          name="More" 
+          component={MoreScreen}
+          options={{ tabBarLabel: 'More' }}
+        />
       </Tab.Navigator>
     </NavigationContainer>
   );
@@ -89,7 +133,34 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f8fafc',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  tabBar: {
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    paddingTop: 8,
+    paddingBottom: 8,
+    height: 80,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: -2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  tabBarLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 4,
   },
 });
 

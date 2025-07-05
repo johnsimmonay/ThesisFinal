@@ -7,9 +7,12 @@ import {
   ScrollView,
   Alert,
   Image,
+  Dimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
+
+const { width } = Dimensions.get('window');
 
 const HomeScreen: React.FC = () => {
   const { user, logout } = useAuth();
@@ -21,13 +24,11 @@ const HomeScreen: React.FC = () => {
   };
 
   const navigateToHistory = () => {
-    // TODO: Navigate to history screen
-    console.log('Navigate to history');
+    navigation.navigate('History' as never);
   };
 
   const navigateToMap = () => {
-    // TODO: Navigate to map screen
-    console.log('Navigate to map');
+    navigation.navigate('Map' as never);
   };
 
   const navigateToMore = () => {
@@ -57,9 +58,51 @@ const HomeScreen: React.FC = () => {
     }
   };
 
+  const renderQuickActions = () => (
+    <View style={styles.quickActionsContainer}>
+      <Text style={styles.sectionTitle}>Quick Actions</Text>
+      
+      <View style={styles.actionGrid}>
+        <TouchableOpacity style={styles.actionCard} onPress={navigateToScan}>
+          <View style={styles.actionIcon}>
+            <Text style={styles.actionIconText}>📷</Text>
+          </View>
+          <Text style={styles.actionTitle}>Scan Label</Text>
+          <Text style={styles.actionDescription}>Analyze nutrition facts</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionCard} onPress={navigateToHistory}>
+          <View style={styles.actionIcon}>
+            <Text style={styles.actionIconText}>📜</Text>
+          </View>
+          <Text style={styles.actionTitle}>History</Text>
+          <Text style={styles.actionDescription}>View past scans</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionCard} onPress={navigateToMap}>
+          <View style={styles.actionIcon}>
+            <Text style={styles.actionIconText}>🗺️</Text>
+          </View>
+          <Text style={styles.actionTitle}>Map</Text>
+          <Text style={styles.actionDescription}>School locations</Text>
+        </TouchableOpacity>
+
+        {user?.role === 'superadmin' && (
+          <TouchableOpacity style={styles.actionCard} onPress={() => navigation.navigate('Schools' as never)}>
+            <View style={styles.actionIcon}>
+              <Text style={styles.actionIconText}>🏫</Text>
+            </View>
+            <Text style={styles.actionTitle}>Schools</Text>
+            <Text style={styles.actionDescription}>Manage schools</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
+
   const renderLearnSection = () => (
     <View style={styles.learnCard}>
-      <Text style={styles.sectionTitle}>Learn</Text>
+      <Text style={styles.sectionTitle}>Learn & Guidelines</Text>
       
       {/* Tab Navigation */}
       <View style={styles.tabContainer}>
@@ -108,7 +151,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.tabContentTitle}>Food Categories</Text>
             
             <View style={styles.categoryItem}>
-              <View style={[styles.categoryIndicator, { backgroundColor: '#4CAF50' }]} />
+              <View style={[styles.categoryIndicator, { backgroundColor: '#10b981' }]} />
               <View style={styles.categoryContent}>
                 <Text style={styles.categoryTitle}>GREEN - Always Available</Text>
                 <Text style={styles.categoryDescription}>
@@ -118,7 +161,7 @@ const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.categoryItem}>
-              <View style={[styles.categoryIndicator, { backgroundColor: '#FFC107' }]} />
+              <View style={[styles.categoryIndicator, { backgroundColor: '#f59e0b' }]} />
               <View style={styles.categoryContent}>
                 <Text style={styles.categoryTitle}>YELLOW - Sometimes Available</Text>
                 <Text style={styles.categoryDescription}>
@@ -128,7 +171,7 @@ const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.categoryItem}>
-              <View style={[styles.categoryIndicator, { backgroundColor: '#F44336' }]} />
+              <View style={[styles.categoryIndicator, { backgroundColor: '#ef4444' }]} />
               <View style={styles.categoryContent}>
                 <Text style={styles.categoryTitle}>RED - Not Allowed</Text>
                 <Text style={styles.categoryDescription}>
@@ -144,7 +187,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.tabContentTitle}>Example Foods</Text>
             
             <View style={styles.exampleItem}>
-              <View style={[styles.exampleImage, { backgroundColor: '#4CAF50' }]}>
+              <View style={[styles.exampleImage, { backgroundColor: '#10b981' }]}>
                 <Text style={styles.exampleImageText}>🥗</Text>
               </View>
               <View style={styles.exampleContent}>
@@ -154,7 +197,7 @@ const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.exampleItem}>
-              <View style={[styles.exampleImage, { backgroundColor: '#FFC107' }]}>
+              <View style={[styles.exampleImage, { backgroundColor: '#f59e0b' }]}>
                 <Text style={styles.exampleImageText}>🍪</Text>
               </View>
               <View style={styles.exampleContent}>
@@ -164,7 +207,7 @@ const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.exampleItem}>
-              <View style={[styles.exampleImage, { backgroundColor: '#F44336' }]}>
+              <View style={[styles.exampleImage, { backgroundColor: '#ef4444' }]}>
                 <Text style={styles.exampleImageText}>🍫</Text>
               </View>
               <View style={styles.exampleContent}>
@@ -195,256 +238,259 @@ const HomeScreen: React.FC = () => {
     </View>
   );
 
-  const renderAdminContent = () => (
-    <View style={styles.adminCard}>
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
-      
-      <TouchableOpacity style={styles.quickActionButton} onPress={navigateToScan}>
-        <Text style={styles.quickActionText}>📷 Scanner</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.quickActionButton} onPress={navigateToHistory}>
-        <Text style={styles.quickActionText}>📊 History</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.quickActionButton} onPress={navigateToMap}>
-        <Text style={styles.quickActionText}>🗺️ Map</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>LabelCheck</Text>
-        <Text style={styles.subtitle}>Food Label Compliance Scanner</Text>
+        <View style={styles.welcomeSection}>
+          <Text style={styles.welcomeTitle}>Welcome back!</Text>
+          <Text style={styles.welcomeSubtitle}>{getRoleDisplayName(user?.role || '')}</Text>
+          {user?.school && (
+            <Text style={styles.schoolName}>{user.school}</Text>
+          )}
+        </View>
+        <View style={styles.userAvatar}>
+          <Text style={styles.avatarText}>
+            {user?.username?.charAt(0).toUpperCase() || 'U'}
+          </Text>
+        </View>
       </View>
 
-      <ScrollView style={styles.scrollView}>
-        <View style={styles.content}>
-          {/* User Info Card */}
-          <View style={styles.userCard}>
-            <View style={styles.userInfo}>
-              <Text style={styles.userName}>{user?.username}</Text>
-              <Text style={styles.userRole}>{getRoleDisplayName(user?.role || '')}</Text>
-              {user?.school && (
-                <Text style={styles.userSchool}>{user.school}</Text>
-              )}
-              {user?.location && (
-                <Text style={styles.userLocation}>{user.location}</Text>
-              )}
-            </View>
-            <TouchableOpacity style={styles.moreButton} onPress={navigateToMore}>
-              <Text style={styles.moreButtonText}>More</Text>
-            </TouchableOpacity>
-          </View>
+      {/* Welcome Message */}
+      <View style={styles.welcomeCard}>
+        <Text style={styles.welcomeMessage}>{getWelcomeMessage()}</Text>
+      </View>
 
-          {/* Welcome Message */}
-          <View style={styles.welcomeCard}>
-            <Text style={styles.welcomeText}>{getWelcomeMessage()}</Text>
-          </View>
+      {/* Quick Actions */}
+      {renderQuickActions()}
 
-          {/* Learn Section - Always visible */}
-          {renderLearnSection()}
+      {/* Learn Section */}
+      {renderLearnSection()}
 
-          {/* Role-based content */}
-          {user?.role === 'anonymous' ? renderAnonymousContent() : renderAdminContent()}
-        </View>
-      </ScrollView>
-    </View>
+      {/* Anonymous Content */}
+      {user?.role === 'anonymous' && renderAnonymousContent()}
+
+      {/* Footer */}
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>
+          LabelCheck v1.0 • Smart Food Compliance Scanner
+        </Text>
+      </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f8fafc',
   },
   header: {
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 50,
-    paddingBottom: 20,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e9ecef',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#666',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    padding: 20,
-  },
-  userCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 60,
+    paddingBottom: 24,
+    backgroundColor: '#ffffff',
+  },
+  welcomeSection: {
+    flex: 1,
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1e293b',
+    marginBottom: 4,
+  },
+  welcomeSubtitle: {
+    fontSize: 16,
+    color: '#6366f1',
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  schoolName: {
+    fontSize: 14,
+    color: '#64748b',
+  },
+  userAvatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#6366f1',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#ffffff',
+  },
+  welcomeCard: {
+    backgroundColor: '#ffffff',
+    marginHorizontal: 24,
+    marginBottom: 24,
+    padding: 20,
+    borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 2,
     },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  userInfo: {
-    flex: 1,
+  welcomeMessage: {
+    fontSize: 16,
+    color: '#64748b',
+    lineHeight: 24,
+    textAlign: 'center',
   },
-  userName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 4,
-  },
-  userRole: {
-    fontSize: 14,
-    color: '#007AFF',
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  userSchool: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 2,
-  },
-  userLocation: {
-    fontSize: 12,
-    color: '#999',
-  },
-  welcomeCard: {
-    backgroundColor: '#e3f2fd',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#2196f3',
-  },
-  welcomeText: {
-    fontSize: 14,
-    color: '#1565c0',
-    lineHeight: 20,
+  quickActionsContainer: {
+    paddingHorizontal: 24,
+    marginBottom: 24,
   },
   sectionTitle: {
     fontSize: 20,
-    fontWeight: '600',
-    color: '#1a1a1a',
+    fontWeight: 'bold',
+    color: '#1e293b',
     marginBottom: 16,
   },
-  learnCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+  actionGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  actionCard: {
+    backgroundColor: '#ffffff',
+    width: (width - 64) / 2,
     padding: 20,
+    borderRadius: 16,
     marginBottom: 16,
+    alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 2,
     },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  tabContainer: {
-    flexDirection: 'row',
-    marginBottom: 20,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    padding: 4,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 6,
+  actionIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: 12,
   },
-  activeTab: {
-    backgroundColor: '#fff',
+  actionIconText: {
+    fontSize: 24,
+  },
+  actionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1e293b',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  actionDescription: {
+    fontSize: 12,
+    color: '#64748b',
+    textAlign: 'center',
+  },
+  learnCard: {
+    backgroundColor: '#ffffff',
+    marginHorizontal: 24,
+    marginBottom: 24,
+    borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 1,
+      height: 2,
     },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  activeTab: {
+    borderBottomWidth: 2,
+    borderBottomColor: '#6366f1',
   },
   tabText: {
     fontSize: 14,
+    color: '#64748b',
     fontWeight: '500',
-    color: '#666',
   },
   activeTabText: {
-    color: '#007AFF',
+    color: '#6366f1',
     fontWeight: '600',
   },
   tabContent: {
-    minHeight: 200,
+    padding: 20,
   },
   tabContentTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 8,
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1e293b',
+    marginBottom: 12,
   },
   tabContentText: {
     fontSize: 14,
-    color: '#666',
+    color: '#64748b',
     lineHeight: 20,
     marginBottom: 16,
   },
   linkButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#6366f1',
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     borderRadius: 8,
-    alignItems: 'center',
+    alignSelf: 'flex-start',
   },
   linkButtonText: {
-    color: '#fff',
+    color: '#ffffff',
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   categoryItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 16,
   },
   categoryIndicator: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     marginRight: 12,
+    marginTop: 4,
   },
   categoryContent: {
     flex: 1,
   },
   categoryTitle: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 2,
+    color: '#1e293b',
+    marginBottom: 4,
   },
   categoryDescription: {
-    fontSize: 12,
-    color: '#666',
-    lineHeight: 16,
+    fontSize: 14,
+    color: '#64748b',
+    lineHeight: 20,
   },
   exampleItem: {
     flexDirection: 'row',
@@ -452,12 +498,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   exampleImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 16,
   },
   exampleImageText: {
     fontSize: 24,
@@ -466,91 +512,63 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   exampleTitle: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 2,
+    color: '#1e293b',
+    marginBottom: 4,
   },
   exampleDescription: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: 14,
+    color: '#64748b',
   },
   anonymousCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    marginHorizontal: 24,
+    marginBottom: 24,
     padding: 20,
-    marginBottom: 16,
+    borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 2,
     },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   anonymousText: {
-    fontSize: 14,
-    color: '#666',
-    lineHeight: 20,
-    marginBottom: 16,
+    fontSize: 16,
+    color: '#64748b',
+    lineHeight: 24,
+    marginBottom: 20,
   },
   wizardButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#6366f1',
     paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 8,
+    paddingHorizontal: 24,
+    borderRadius: 12,
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
   },
   wizardButtonText: {
-    color: '#fff',
+    color: '#ffffff',
     fontSize: 16,
     fontWeight: '600',
   },
   anonymousNote: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: 14,
+    color: '#64748b',
     fontStyle: 'italic',
     textAlign: 'center',
   },
-  adminCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  quickActionButton: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-  },
-  quickActionText: {
-    fontSize: 16,
-    color: '#1a1a1a',
-    fontWeight: '500',
-  },
-  moreButton: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    padding: 12,
+  footer: {
+    paddingHorizontal: 24,
+    paddingVertical: 32,
     alignItems: 'center',
   },
-  moreButtonText: {
-    color: '#1a1a1a',
-    fontSize: 14,
-    fontWeight: '500',
+  footerText: {
+    fontSize: 12,
+    color: '#94a3b8',
   },
 });
 

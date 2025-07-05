@@ -10,8 +10,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Dimensions,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
+
+const { width } = Dimensions.get('window');
 
 const LoginScreen: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -67,17 +70,24 @@ const LoginScreen: React.FC = () => {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         <View style={styles.content}>
           {/* Header */}
           <View style={styles.header}>
+            <View style={styles.logoContainer}>
+              <Text style={styles.logo}>🥗</Text>
+            </View>
             <Text style={styles.title}>LabelCheck</Text>
-            <Text style={styles.subtitle}>Food Label Compliance Scanner</Text>
+            <Text style={styles.subtitle}>Smart Food Label Compliance Scanner</Text>
+            <Text style={styles.description}>
+              Scan nutrition labels and get instant compliance analysis
+            </Text>
           </View>
 
           {/* Login Form */}
           <View style={styles.form}>
-            <Text style={styles.formTitle}>Sign In</Text>
+            <Text style={styles.formTitle}>Welcome Back</Text>
+            <Text style={styles.formSubtitle}>Sign in to your account</Text>
             
             <View style={styles.inputContainer}>
               <Text style={styles.label}>Username</Text>
@@ -86,6 +96,7 @@ const LoginScreen: React.FC = () => {
                 value={username}
                 onChangeText={setUsername}
                 placeholder="Enter your username"
+                placeholderTextColor="#9ca3af"
                 autoCapitalize="none"
                 autoCorrect={false}
                 editable={!isLoggingIn && !isAnonymousLoggingIn}
@@ -99,6 +110,7 @@ const LoginScreen: React.FC = () => {
                 value={password}
                 onChangeText={setPassword}
                 placeholder="Enter your password"
+                placeholderTextColor="#9ca3af"
                 secureTextEntry
                 editable={!isLoggingIn && !isAnonymousLoggingIn}
               />
@@ -116,6 +128,7 @@ const LoginScreen: React.FC = () => {
               style={[styles.loginButton, isLoggingIn && styles.disabledButton]}
               onPress={handleLogin}
               disabled={isLoggingIn || isAnonymousLoggingIn}
+              activeOpacity={0.8}
             >
               {isLoggingIn ? (
                 <ActivityIndicator color="#fff" />
@@ -126,7 +139,7 @@ const LoginScreen: React.FC = () => {
 
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>OR</Text>
+              <Text style={styles.dividerText}>or</Text>
               <View style={styles.dividerLine} />
             </View>
 
@@ -134,9 +147,10 @@ const LoginScreen: React.FC = () => {
               style={[styles.anonymousButton, isAnonymousLoggingIn && styles.disabledButton]}
               onPress={handleAnonymousLogin}
               disabled={isLoggingIn || isAnonymousLoggingIn}
+              activeOpacity={0.8}
             >
               {isAnonymousLoggingIn ? (
-                <ActivityIndicator color="#007AFF" />
+                <ActivityIndicator color="#6366f1" />
               ) : (
                 <Text style={styles.anonymousButtonText}>Continue as Guest</Text>
               )}
@@ -158,7 +172,7 @@ const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f8fafc',
   },
   scrollContainer: {
     flexGrow: 1,
@@ -173,72 +187,113 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 48,
   },
+  logoContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#6366f1',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+    shadowColor: '#6366f1',
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  logo: {
+    fontSize: 40,
+  },
   title: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#1a1a1a',
+    color: '#1e293b',
     marginBottom: 8,
   },
   subtitle: {
+    fontSize: 18,
+    color: '#6366f1',
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  description: {
     fontSize: 16,
-    color: '#666',
+    color: '#64748b',
     textAlign: 'center',
+    lineHeight: 24,
   },
   form: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 32,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 4,
     },
     shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowRadius: 20,
+    elevation: 8,
   },
   formTitle: {
     fontSize: 24,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 24,
-    textAlign: 'center',
+    fontWeight: 'bold',
+    color: '#1e293b',
+    marginBottom: 4,
+  },
+  formSubtitle: {
+    fontSize: 16,
+    color: '#64748b',
+    marginBottom: 32,
   },
   inputContainer: {
     marginBottom: 20,
   },
   label: {
     fontSize: 14,
-    fontWeight: '500',
-    color: '#333',
+    fontWeight: '600',
+    color: '#374151',
     marginBottom: 8,
   },
   input: {
-    borderWidth: 1,
-    borderColor: '#e1e5e9',
-    borderRadius: 8,
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 16,
     fontSize: 16,
-    backgroundColor: '#fff',
+    color: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   forgotPassword: {
     alignSelf: 'flex-end',
     marginBottom: 24,
   },
   forgotPasswordText: {
-    color: '#007AFF',
     fontSize: 14,
+    color: '#6366f1',
+    fontWeight: '500',
   },
   loginButton: {
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
+    backgroundColor: '#6366f1',
+    borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
     marginBottom: 16,
+    shadowColor: '#6366f1',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   loginButtonText: {
-    color: '#fff',
+    color: '#ffffff',
     fontSize: 16,
     fontWeight: '600',
   },
@@ -248,39 +303,41 @@ const styles = StyleSheet.create({
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 16,
+    marginVertical: 24,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#e1e5e9',
+    backgroundColor: '#e2e8f0',
   },
   dividerText: {
     marginHorizontal: 16,
-    color: '#666',
     fontSize: 14,
+    color: '#64748b',
+    fontWeight: '500',
   },
   anonymousButton: {
-    borderWidth: 1,
-    borderColor: '#007AFF',
-    borderRadius: 8,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
-    backgroundColor: '#fff',
+    borderWidth: 2,
+    borderColor: '#6366f1',
   },
   anonymousButtonText: {
-    color: '#007AFF',
+    color: '#6366f1',
     fontSize: 16,
     fontWeight: '600',
   },
   footer: {
-    marginTop: 24,
+    marginTop: 32,
     alignItems: 'center',
   },
   footerText: {
-    color: '#666',
-    fontSize: 12,
+    fontSize: 14,
+    color: '#64748b',
     textAlign: 'center',
+    lineHeight: 20,
   },
 });
 

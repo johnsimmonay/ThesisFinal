@@ -12,6 +12,7 @@ const categories = require('./categories');
 const classifySingleNutrient = require('./classifySingle');
 const { initializeDatabase, User, ScanHistory } = require('./models');
 const authRoutes = require('./routes/auth');
+const reportsRoutes = require('./routes/reports');
 const { authenticateToken, requireRole } = require('./middleware/auth');
 
 const app = express();
@@ -27,6 +28,9 @@ app.use(express.json());
 
 // Authentication routes
 app.use('/auth', authRoutes);
+
+// Reports routes
+app.use('/reports', reportsRoutes);
 
 // Configure multer to accept a single image upload
 const upload = multer({ storage: multer.memoryStorage() });

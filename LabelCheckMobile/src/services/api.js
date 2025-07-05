@@ -62,6 +62,14 @@ export const authAPI = {
     const response = await api.get('/auth/schools');
     return response.data;
   },
+  getMapSchools: async () => {
+    const response = await api.get('/auth/map/schools');
+    return response.data;
+  },
+  getHistoryBySchool: async (schoolName) => {
+    const response = await api.get(`/auth/history?school=${encodeURIComponent(schoolName)}`);
+    return response.data;
+  },
 };
 
 // Scan API calls
@@ -95,6 +103,47 @@ export const scanAPI = {
   },
   updateFoodName: async (id, foodName) => {
     const response = await api.patch(`/auth/history/${id}`, { foodName });
+    return response.data;
+  },
+  
+  deleteHistoryBulk: async (ids) => {
+    const response = await api.delete('/auth/history/bulk', { data: { ids } });
+    return response.data;
+  },
+  
+  // Report-related API calls
+  getSchools: async () => {
+    const response = await api.get('/reports/schools');
+    return response.data;
+  },
+  
+  searchSchools: async (query) => {
+    const response = await api.get(`/reports/schools/search?query=${encodeURIComponent(query)}`);
+    return response.data;
+  },
+  
+  submitReport: async (formData) => {
+    const response = await api.post('/reports/submit', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+  
+  // Superadmin report management
+  getReports: async (status = 'all', page = 1) => {
+    const response = await api.get(`/reports?status=${status}&page=${page}`);
+    return response.data;
+  },
+  
+  getReportStats: async () => {
+    const response = await api.get('/reports/stats');
+    return response.data;
+  },
+  
+  updateReportStatus: async (reportId, status, notes) => {
+    const response = await api.patch(`/reports/${reportId}/status`, { status, adminNotes: notes });
     return response.data;
   },
 };

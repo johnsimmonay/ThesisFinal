@@ -1,52 +1,235 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  FlatList, 
+  ActivityIndicator, 
+  TouchableOpacity, 
+  Alert,
+  ScrollView 
+} from 'react-native';
 import { authAPI } from '../services/api';
 
+interface SchoolData {
+  school: string;
+  location: string;
+  scanCount: number;
+  lastScanDate: string | null;
+  complianceStats: {
+    green: number;
+    yellow: number;
+    red: number;
+    noData: number;
+  };
+  recentScans: Array<{
+    id: number;
+    foodName: string | null;
+    timestamp: string;
+    category: string;
+    scanResult: any;
+  }>;
+}
+
 const SchoolsScreen: React.FC = () => {
-  const [schools, setSchools] = useState<any[]>([]);
+  const [schools, setSchools] = useState<SchoolData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchSchools = async () => {
-      setLoading(true);
-      try {
-        const data = await authAPI.getSchools();
-        setSchools(data);
-      } catch (err) {
-        setSchools([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchSchools();
+    fetchSchoolsWithHistory();
   }, []);
 
-  const renderItem = ({ item }: { item: any }) => (
-    <View style={styles.schoolCard}>
-      <Text style={styles.schoolName}>{item.school}</Text>
-      <Text style={styles.schoolLocation}>{item.location}</Text>
-    </View>
+  const fetchSchoolsWithHistory = async () => {
+    setLoading(true);
+    try {
+      // Get basic school list
+      const schoolList = await authAPI.getSchools();
+      
+      // Get detailed history for each school
+      const schoolsWithHistory = await Promise.all(
+        schoolList.map(async (school: any) => {
+          try {
+            const history = await authAPI.getHistoryBySchool(school.school);
+            
+            // Calculate compliance statistics
+            const complianceStats = {
+              green: 0,
+              yellow: 0,
+              red: 0,
+              noData: 0
+            };
+
+            history.forEach((scan: any) => {
+              const category = scan.scanResult?.category;
+              if (category === 'GREEN') complianceStats.green++;
+              else if (category === 'YELLOW') complianceStats.yellow++;
+              else if (category === 'RED') complianceStats.red++;
+              else complianceStats.noData++;
+            });
+
+            return {
+              school: school.school,
+              location: school.location || 'No location',
+              scanCount: history.length,
+              lastScanDate: history.length > 0 ? history[0].timestamp : null,
+              complianceStats,
+              recentScans: history.slice(0, 5) // Show last 5 scans
+            };
+          } catch (error) {
+            console.error(`Error fetching history for ${school.school}:`, error);
+            return {
+              school: school.school,
+              location: school.location || 'No location',
+              scanCount: 0,
+              lastScanDate: null,
+              complianceStats: { green: 0, yellow: 0, red: 0, noData: 0 },
+              recentScans: []
+            };
+          }
+        })
+      );
+
+      setSchools(schoolsWithHistory);
+    } catch (err) {
+      console.error('Error fetching schools:', err);
+      Alert.alert('Error', 'Failed to load school data');
+      setSchools([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getComplianceColor = (category: string) => {
+    switch (category) {
+      case 'GREEN': return '#4CAF50';
+      case 'YELLOW': return '#FF9800';
+      case 'RED': return '#F44336';
+      default: return '#9E9E9E';
+    }
+  };
+
+  const getComplianceEmoji = (category: string) => {
+    switch (category) {
+      case 'GREEN': return '✅';
+      case 'YELLOW': return '⚠️';
+      case 'RED': return '❌';
+      default: return '❓';
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
+  };
+
+  const renderSchoolCard = ({ item }: { item: SchoolData }) => (
+    <TouchableOpacity 
+      style={styles.schoolCard}
+      onPress={() => setSelectedSchool(selectedSchool === item.school ? null : item.school)}
+    >
+      <View style={styles.schoolHeader}>
+        <View style={styles.schoolInfo}>
+          <Text style={styles.schoolName}>{item.school}</Text>
+          <Text style={styles.schoolLocation}>{item.location}</Text>
+        </View>
+        <View style={styles.schoolStats}>
+          <Text style={styles.scanCount}>{item.scanCount} scans</Text>
+          {item.lastScanDate && (
+            <Text style={styles.lastScan}>Last: {formatDate(item.lastScanDate)}</Text>
+          )}
+        </View>
+      </View>
+
+      {/* Compliance Statistics */}
+      <View style={styles.complianceStats}>
+        <View style={styles.statItem}>
+          <View style={[styles.statDot, { backgroundColor: '#4CAF50' }]} />
+          <Text style={styles.statText}>{item.complianceStats.green} Green</Text>
+        </View>
+        <View style={styles.statItem}>
+          <View style={[styles.statDot, { backgroundColor: '#FF9800' }]} />
+          <Text style={styles.statText}>{item.complianceStats.yellow} Yellow</Text>
+        </View>
+        <View style={styles.statItem}>
+          <View style={[styles.statDot, { backgroundColor: '#F44336' }]} />
+          <Text style={styles.statText}>{item.complianceStats.red} Red</Text>
+        </View>
+      </View>
+
+      {/* Recent Scans (expandable) */}
+      {selectedSchool === item.school && (
+        <View style={styles.recentScans}>
+          <Text style={styles.recentScansTitle}>Recent Scans</Text>
+          {item.recentScans.length > 0 ? (
+            item.recentScans.map((scan, index) => (
+              <View key={scan.id || index} style={styles.scanItem}>
+                <View style={styles.scanHeader}>
+                  <Text style={styles.foodName}>
+                    {scan.foodName || 'Unnamed Food'}
+                  </Text>
+                  <Text style={[
+                    styles.complianceBadge,
+                    { color: getComplianceColor(scan.category) }
+                  ]}>
+                    {getComplianceEmoji(scan.category)} {scan.category}
+                  </Text>
+                </View>
+                <Text style={styles.scanDate}>
+                  {formatDate(scan.timestamp)}
+                </Text>
+                {scan.scanResult && (
+                  <View style={styles.nutritionInfo}>
+                    <Text style={styles.nutritionText}>
+                      Carbs: {scan.scanResult.totalCarb || 'N/A'}g | 
+                      Sodium: {scan.scanResult.sodium || 'N/A'}mg | 
+                      Sat Fat: {scan.scanResult.satFat || 'N/A'}g
+                    </Text>
+                  </View>
+                )}
+              </View>
+            ))
+          ) : (
+            <Text style={styles.noScans}>No scans yet</Text>
+          )}
+        </View>
+      )}
+    </TouchableOpacity>
   );
 
   if (loading) {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="large" color="#007AFF" />
+        <Text style={styles.loadingText}>Loading school data...</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Schools</Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>Schools Overview</Text>
+        <TouchableOpacity style={styles.refreshButton} onPress={fetchSchoolsWithHistory}>
+          <Text style={styles.refreshButtonText}>🔄</Text>
+        </TouchableOpacity>
+      </View>
+      
       {schools.length === 0 ? (
-        <Text style={styles.empty}>No schools found.</Text>
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyTitle}>No Schools Found</Text>
+          <Text style={styles.emptyText}>No schools are currently registered in the system.</Text>
+        </View>
       ) : (
         <FlatList
           data={schools}
-          keyExtractor={(item, idx) => item.school || idx.toString()}
-          renderItem={renderItem}
+          keyExtractor={(item) => item.school}
+          renderItem={renderSchoolCard}
           contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
         />
       )}
     </View>
@@ -57,41 +240,168 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     padding: 16,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    marginBottom: 16,
+    color: '#333',
+  },
+  refreshButton: {
+    padding: 8,
+  },
+  refreshButtonText: {
+    fontSize: 20,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#666',
     textAlign: 'center',
   },
-  empty: {
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 8,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: '#666',
     textAlign: 'center',
-    color: '#888',
-    marginTop: 32,
   },
   list: {
-    paddingBottom: 32,
+    padding: 16,
   },
   schoolCard: {
     backgroundColor: '#fff',
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 16,
-    marginBottom: 12,
+    marginBottom: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
+    shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 3,
+  },
+  schoolHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  schoolInfo: {
+    flex: 1,
   },
   schoolName: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '600',
+    color: '#333',
     marginBottom: 4,
   },
   schoolLocation: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#666',
+  },
+  schoolStats: {
+    alignItems: 'flex-end',
+  },
+  scanCount: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  lastScan: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+  },
+  complianceStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  statItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+  statText: {
+    fontSize: 12,
+    color: '#666',
+  },
+  recentScans: {
+    marginTop: 12,
+  },
+  recentScansTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 8,
+  },
+  scanItem: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8,
+  },
+  scanHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  foodName: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#333',
+    flex: 1,
+  },
+  complianceBadge: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  scanDate: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 4,
+  },
+  nutritionInfo: {
+    marginTop: 4,
+  },
+  nutritionText: {
+    fontSize: 11,
+    color: '#666',
+  },
+  noScans: {
+    fontSize: 14,
+    color: '#666',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    padding: 16,
   },
 });
 

@@ -142,6 +142,66 @@ router.get('/schools', authenticateToken, async (req, res) => {
   }
 });
 
+// GET /map/schools - get schools with compliance data for map
+router.get('/map/schools', authenticateToken, async (req, res) => {
+  try {
+    // Get all schools (admin users)
+    const schools = await User.findAll({
+      where: { role: 'admin' },
+      attributes: ['school', 'location'],
+    });
+
+    // Get compliance data for each school
+    const schoolsWithCompliance = await Promise.all(
+      schools.map(async (school) => {
+        // Get the latest scan for this school
+        const latestScan = await ScanHistory.findOne({
+          where: { school: school.school },
+          order: [['timestamp', 'DESC']],
+        });
+
+        let compliance = 'NoData';
+        let lastScanDate = null;
+
+        if (latestScan) {
+          lastScanDate = latestScan.timestamp;
+          
+          // Determine compliance based on the latest scan
+          const scanResult = latestScan.scanResult;
+          if (scanResult && scanResult.category) {
+            compliance = scanResult.category; // GREEN, YELLOW, or RED
+          }
+        }
+
+        // Parse location string to get coordinates
+        let coordinates = null;
+        if (school.location) {
+          try {
+            const [lat, lng] = school.location.split(',').map(coord => parseFloat(coord.trim()));
+            if (!isNaN(lat) && !isNaN(lng)) {
+              coordinates = { latitude: lat, longitude: lng };
+            }
+          } catch (error) {
+            console.error(`Error parsing location for school ${school.school}:`, error);
+          }
+        }
+
+        return {
+          school: school.school,
+          coordinates,
+          compliance,
+          lastScanDate,
+        };
+      })
+    );
+
+    res.json(schoolsWithCompliance);
+  } catch (err) {
+    console.error('Map schools error:', err);
+    res.status(500).json({ error: 'Failed to fetch map data', details: err.message });
+  }
+});
+
 // PATCH /history/:id - update foodName for a scan history entry
 router.patch('/history/:id', authenticateToken, async (req, res) => {
   try {
@@ -161,6 +221,53 @@ router.patch('/history/:id', authenticateToken, async (req, res) => {
     res.json({ success: true, entry });
   } catch (err) {
     res.status(500).json({ error: 'Failed to update entry', details: err.message });
+  }
+});
+
+// DELETE /history/bulk - delete multiple scan history entries
+router.delete('/history/bulk', authenticateToken, async (req, res) => {
+  try {
+    const { ids } = req.body;
+    
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: 'Invalid or empty ids array' });
+    }
+
+    // Get all entries to check permissions
+    const entries = await ScanHistory.findAll({
+      where: { id: ids }
+    });
+
+    if (entries.length === 0) {
+      return res.status(404).json({ error: 'No entries found' });
+    }
+
+    // Check permissions for each entry
+    for (const entry of entries) {
+      if (
+        req.user.role !== 'superadmin' &&
+        !(req.user.role === 'admin' && entry.school === req.user.school)
+      ) {
+        return res.status(403).json({ 
+          error: 'Forbidden: You can only delete entries from your own school' 
+        });
+      }
+    }
+
+    // Delete the entries
+    const deletedCount = await ScanHistory.destroy({
+      where: { id: ids }
+    });
+
+    res.json({ 
+      success: true, 
+      message: `Successfully deleted ${deletedCount} entries`,
+      deletedCount 
+    });
+
+  } catch (err) {
+    console.error('Bulk delete error:', err);
+    res.status(500).json({ error: 'Failed to delete entries', details: err.message });
   }
 });
 

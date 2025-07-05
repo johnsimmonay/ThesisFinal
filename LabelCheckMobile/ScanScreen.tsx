@@ -11,11 +11,16 @@ import {
   ScrollView,
   Modal,
   TextInput,
+  Dimensions,
 } from 'react-native';
 import { launchCamera, launchImageLibrary, Asset } from 'react-native-image-picker';
 import { scanAPI } from './src/services/api';
 import { useAuth } from './src/contexts/AuthContext';
 import { storage } from './src/services/api';
+import { theme, getComplianceColor, getComplianceEmoji } from './src/styles/theme';
+import ReportModal from './src/components/ReportModal';
+
+const { width } = Dimensions.get('window');
 
 const fieldLabels: Record<string, string> = {
   totalCarb: 'Total Carbohydrate (g)',
@@ -32,6 +37,7 @@ export default function ScanScreen() {
   const [manualValues, setManualValues] = useState<any>({});
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
   const [productName, setProductName] = useState('');
   const { user } = useAuth();
 
@@ -119,22 +125,9 @@ export default function ScanScreen() {
     }
   };
 
-  const getCategoryColor = (category: string) => {
-    switch (category) {
-      case 'GREEN':
-        return '#4caf50';
-      case 'YELLOW':
-        return '#ff9800';
-      case 'RED':
-        return '#f44336';
-      default:
-        return '#9e9e9e';
-    }
-  };
-
   const getNutrientStatus = (value: number | null, category: string) => {
     if (value === null) return 'Not detected';
-    return `${value} — ${category === 'GREEN' ? '✅' : category === 'YELLOW' ? '⚠️' : '❌'}`;
+    return `${value} — ${getComplianceEmoji(category)}`;
   };
 
   // Handler for manual input change
@@ -198,213 +191,208 @@ export default function ScanScreen() {
         }
       }
       setShowSaveModal(false);
-      setResult(null);
-      setPhotoUri(null);
       setProductName('');
-    } catch (err) {
-      console.error('Unexpected error in handleSaveResult:', err);
+    } catch (error) {
+      console.error('Save error:', error);
       Alert.alert('Error', 'Failed to save result.');
     }
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.content}>
-        {/* Manual Input Modal */}
-        <Modal
-          visible={showManualModal}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setShowManualModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Missing Fields Detected</Text>
-              <Text style={styles.modalSubtitle}>
-                The following fields were not detected. Please enter them manually:
-              </Text>
-              {missingFields.map((field) => (
-                <View key={field} style={styles.inputRow}>
-                  <Text style={styles.inputLabel}>{fieldLabels[field] || field}:</Text>
-                  <TextInput
-                    style={styles.inputBox}
-                    keyboardType="numeric"
-                    value={manualValues[field]}
-                    onChangeText={(val) => handleManualChange(field, val)}
-                    placeholder="Enter value"
-                  />
-                </View>
-              ))}
-              <View style={styles.modalButtonRow}>
-                <TouchableOpacity style={styles.modalButton} onPress={handleManualSubmit}>
-                  <Text style={styles.modalButtonText}>Submit</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={() => setShowManualModal(false)}>
-                  <Text style={styles.modalButtonText}>Cancel</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.title}>Scan Nutrition Label</Text>
+        <Text style={styles.subtitle}>Analyze food compliance instantly</Text>
+      </View>
 
-        {/* Save Result Modal */}
-        <Modal
-          visible={showSaveModal}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setShowSaveModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Save Scan Result</Text>
-              <Text style={styles.modalSubtitle}>Enter the name of the packaged food:</Text>
-              <TextInput
-                style={{
-                  fontSize: 22,
-                  height: 56,
-                  color: '#222',
-                  marginBottom: 12,
-                  borderWidth: 2,
-                  borderColor: '#007AFF',
-                  borderRadius: 10,
-                  paddingHorizontal: 18,
-                  backgroundColor: '#fff',
-                  width: '100%',
-                }}
-                value={productName}
-                onChangeText={setProductName}
-                placeholder="e.g. Choco Flakes"
-                placeholderTextColor="#888"
-                autoFocus
-                autoCorrect={false}
-                autoCapitalize="words"
-                clearButtonMode="while-editing"
-                selectionColor="#007AFF"
-              />
-              <View style={styles.modalButtonRow}>
-                <TouchableOpacity style={styles.modalButton} onPress={handleSaveResult}>
-                  <Text style={styles.modalButtonText}>Save</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={() => setShowSaveModal(false)}>
-                  <Text style={styles.modalButtonText}>Cancel</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>Scan Food Label</Text>
-          <Text style={styles.subtitle}>
-            {user?.role === 'anonymous' 
-              ? 'Guest scanning mode' 
-              : `Scanning for ${user?.school || 'your organization'}`
-            }
-          </Text>
-        </View>
-
-        {/* Photo Tips */}
-        <View style={styles.tipsSection}>
-          <Text style={styles.tipsTitle}>📋 Scanning Tips</Text>
-          <Text style={styles.tipsText}>
-            • Focus on the Nutrition Facts panel{'\n'}
-            • Ensure good lighting and no shadows{'\n'}
-            • Keep the camera steady and close enough to read text{'\n'}
-            • Make sure the entire nutrition label is visible
-          </Text>
-        </View>
-
-        {/* Photo Actions */}
-        <View style={styles.photoSection}>
-          <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.photoButton} onPress={takePhoto}>
-              <Text style={styles.photoButtonText}>📷 Take Photo</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.photoButton} onPress={selectPhoto}>
-              <Text style={styles.photoButtonText}>🖼️ Select Photo</Text>
+      {/* Photo Section */}
+      <View style={styles.photoSection}>
+        {photoUri ? (
+          <View style={styles.imageContainer}>
+            <Image source={{ uri: photoUri }} style={styles.image} />
+            <TouchableOpacity style={styles.retakeButton} onPress={() => setPhotoUri(null)}>
+              <Text style={styles.retakeButtonText}>🔄 Retake</Text>
             </TouchableOpacity>
           </View>
-
-          {photoUri && (
-            <View style={styles.imageContainer}>
-              <Image source={{ uri: photoUri }} style={styles.image} />
-              <TouchableOpacity
-                style={[styles.scanButton, loading && styles.disabledButton]}
-                onPress={uploadAndScan}
-                disabled={loading}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.scanButtonText}>🔍 Scan Label</Text>
-                )}
+        ) : (
+          <View style={styles.uploadArea}>
+            <Text style={styles.uploadIcon}>📷</Text>
+            <Text style={styles.uploadTitle}>Take or Select Photo</Text>
+            <Text style={styles.uploadSubtitle}>
+              Capture a clear image of the nutrition facts panel
+            </Text>
+            
+            <View style={styles.uploadButtons}>
+              <TouchableOpacity style={styles.uploadButton} onPress={takePhoto}>
+                <Text style={styles.uploadButtonText}>📸 Camera</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.uploadButton} onPress={selectPhoto}>
+                <Text style={styles.uploadButtonText}>📁 Gallery</Text>
               </TouchableOpacity>
             </View>
-          )}
-        </View>
-
-        {/* Results */}
-        {result && (
-          <View style={styles.resultSection}>
-            <Text style={styles.resultTitle}>Scan Results</Text>
-            
-            {/* Overall Category */}
-            <View style={[styles.categoryCard, { borderColor: getCategoryColor(result.category) }]}>
-              <Text style={styles.categoryLabel}>Overall Category</Text>
-              <Text style={[styles.categoryText, { color: getCategoryColor(result.category) }]}>
-                {result.category}
-              </Text>
-            </View>
-
-            {/* Nutrient Details */}
-            <View style={styles.nutrientsCard}>
-              <Text style={styles.nutrientsTitle}>Nutrient Analysis</Text>
-              
-              <View style={styles.nutrientRow}>
-                <Text style={styles.nutrientLabel}>Total Carbohydrate:</Text>
-                <Text style={styles.nutrientValue}>
-                  {getNutrientStatus(result.totalCarb, result.detail.totalCarb)}
-                </Text>
-              </View>
-
-              <View style={styles.nutrientRow}>
-                <Text style={styles.nutrientLabel}>Sodium:</Text>
-                <Text style={styles.nutrientValue}>
-                  {getNutrientStatus(result.sodium, result.detail.sodium)}
-                </Text>
-              </View>
-
-              <View style={styles.nutrientRow}>
-                <Text style={styles.nutrientLabel}>Saturated Fat:</Text>
-                <Text style={styles.nutrientValue}>
-                  {getNutrientStatus(result.satFat, result.detail.satFat)}
-                </Text>
-              </View>
-
-              <View style={styles.nutrientRow}>
-                <Text style={styles.nutrientLabel}>Trans Fat:</Text>
-                <Text style={styles.nutrientValue}>
-                  {getNutrientStatus(result.transFat, result.detail.transFat)}
-                </Text>
-              </View>
-            </View>
-
-            {/* Compliance Summary */}
-            <View style={styles.complianceCard}>
-              <Text style={styles.complianceTitle}>Compliance Summary</Text>
-              <Text style={styles.complianceText}>
-                {Object.values(result.compliance).filter(Boolean).length} out of 4 nutrients meet guidelines
-              </Text>
-            </View>
-
-            {/* Save Result Button */}
-            <TouchableOpacity style={styles.saveButton} onPress={() => setShowSaveModal(true)}>
-              <Text style={styles.saveButtonText}>💾 Save Result</Text>
-            </TouchableOpacity>
           </View>
         )}
       </View>
+
+      {/* Scan Button */}
+      {photoUri && (
+        <View style={styles.scanSection}>
+          <TouchableOpacity
+            style={[styles.scanButton, loading && styles.disabledButton]}
+            onPress={uploadAndScan}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color={theme.colors.white} />
+            ) : (
+              <Text style={styles.scanButtonText}>🔍 Analyze Nutrition Label</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Results Section */}
+      {result && (
+        <View style={styles.resultsSection}>
+          <Text style={styles.resultsTitle}>Analysis Results</Text>
+          
+          {/* Overall Compliance */}
+          <View style={styles.complianceCard}>
+            <View style={styles.complianceHeader}>
+              <Text style={styles.complianceTitle}>Overall Compliance</Text>
+              <View style={[
+                styles.complianceBadge,
+                { backgroundColor: getComplianceColor(result.category) }
+              ]}>
+                <Text style={styles.complianceBadgeText}>
+                  {getComplianceEmoji(result.category)} {result.category}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Nutrient Details */}
+          <View style={styles.nutrientsCard}>
+            <Text style={styles.nutrientsTitle}>Nutritional Values</Text>
+            
+            {Object.entries(fieldLabels).map(([key, label]) => (
+              <View key={key} style={styles.nutrientRow}>
+                <Text style={styles.nutrientLabel}>{label}</Text>
+                <Text style={styles.nutrientValue}>
+                  {getNutrientStatus(result[key], result.detail?.[key] || 'UNKNOWN')}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Warning for RED category */}
+          {result.category === 'RED' && (
+            <View style={styles.warningCard}>
+              <Text style={styles.warningIcon}>⚠️</Text>
+              <Text style={styles.warningTitle}>RED Category Product</Text>
+              <Text style={styles.warningText}>
+                This product does not meet DepEd nutritional guidelines and should not be sold in school canteens.
+              </Text>
+              
+              {user?.role === 'anonymous' && (
+                <TouchableOpacity 
+                  style={styles.reportButton} 
+                  onPress={() => setShowReportModal(true)}
+                >
+                  <Text style={styles.reportButtonText}>🚨 Report This Product</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
+          {/* Save Button */}
+          <TouchableOpacity style={styles.saveButton} onPress={() => setShowSaveModal(true)}>
+            <Text style={styles.saveButtonText}>💾 Save to History</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Manual Input Modal */}
+      <Modal
+        visible={showManualModal}
+        animationType="slide"
+        transparent={true}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Complete Missing Data</Text>
+            <Text style={styles.modalSubtitle}>
+              Some nutritional values couldn't be detected. Please enter them manually:
+            </Text>
+            
+            {missingFields.map((field) => (
+              <View key={field} style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>{fieldLabels[field]}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={manualValues[field] || ''}
+                  onChangeText={(value) => handleManualChange(field, value)}
+                  placeholder="Enter value"
+                  keyboardType="numeric"
+                />
+              </View>
+            ))}
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setShowManualModal(false)}>
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.submitButton} onPress={handleManualSubmit}>
+                <Text style={styles.submitButtonText}>Submit</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Save Modal */}
+      <Modal
+        visible={showSaveModal}
+        animationType="slide"
+        transparent={true}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Save Scan Result</Text>
+            <Text style={styles.modalSubtitle}>
+              Enter the name of the food product to save it to your history:
+            </Text>
+            
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Product Name</Text>
+              <TextInput
+                style={styles.input}
+                value={productName}
+                onChangeText={setProductName}
+                placeholder="e.g., Chips Ahoy Cookies"
+              />
+            </View>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setShowSaveModal(false)}>
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.submitButton} onPress={handleSaveResult}>
+                <Text style={styles.submitButtonText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Report Modal */}
+      <ReportModal
+        visible={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        scanResult={result}
+        productImage={photoUri || ''}
+      />
     </ScrollView>
   );
 }
@@ -412,267 +400,297 @@ export default function ScanScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    padding: 20,
+    backgroundColor: theme.colors.background,
   },
   header: {
-    alignItems: 'center',
-    marginBottom: 24,
-    marginTop: 20,
+    paddingHorizontal: theme.spacing[6],
+    paddingTop: theme.spacing[16],
+    paddingBottom: theme.spacing[6],
+    backgroundColor: theme.colors.white,
   },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 4,
+    fontSize: theme.typography['2xl'],
+    fontWeight: theme.typography.bold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
   },
   subtitle: {
-    fontSize: 14,
-    color: '#666',
-    textAlign: 'center',
-  },
-  tipsSection: {
-    backgroundColor: '#e8f4fd',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#007AFF',
-  },
-  tipsTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#007AFF',
-    marginBottom: 8,
-  },
-  tipsText: {
-    fontSize: 14,
-    color: '#333',
-    lineHeight: 20,
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
   },
   photoSection: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  photoButton: {
-    flex: 1,
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    padding: 16,
-    marginHorizontal: 4,
-    alignItems: 'center',
-  },
-  photoButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: theme.spacing[6],
+    paddingVertical: theme.spacing[6],
   },
   imageContainer: {
     alignItems: 'center',
   },
   image: {
-    width: '100%',
-    height: 200,
-    borderRadius: 8,
-    marginBottom: 16,
+    width: width - 48,
+    height: 300,
+    borderRadius: theme.borderRadius.lg,
+    marginBottom: theme.spacing[4],
+  } as any,
+  retakeButton: {
+    backgroundColor: theme.colors.gray100,
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
+  },
+  retakeButtonText: {
+    fontSize: theme.typography.sm,
+    fontWeight: theme.typography.medium,
+    color: theme.colors.textSecondary,
+  },
+  uploadArea: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing[8],
+    alignItems: 'center',
+    ...theme.shadows.base,
+  },
+  uploadIcon: {
+    fontSize: 48,
+    marginBottom: theme.spacing[4],
+  },
+  uploadTitle: {
+    fontSize: theme.typography.xl,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
+  },
+  uploadSubtitle: {
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: theme.spacing[6],
+  },
+  uploadButtons: {
+    flexDirection: 'row',
+    gap: theme.spacing[4],
+  },
+  uploadButton: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing[6],
+    paddingVertical: theme.spacing[4],
+    borderRadius: theme.borderRadius.md,
+    ...theme.shadows.sm,
+  },
+  uploadButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.semibold,
+  },
+  scanSection: {
+    paddingHorizontal: theme.spacing[6],
+    paddingBottom: theme.spacing[6],
   },
   scanButton: {
-    backgroundColor: '#28a745',
-    borderRadius: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 32,
+    backgroundColor: theme.colors.primary,
+    paddingVertical: theme.spacing[5],
+    borderRadius: theme.borderRadius.lg,
     alignItems: 'center',
+    ...theme.shadows.base,
   },
   scanButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    color: theme.colors.white,
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.semibold,
   },
   disabledButton: {
     opacity: 0.6,
   },
-  resultSection: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+  resultsSection: {
+    paddingHorizontal: theme.spacing[6],
+    paddingBottom: theme.spacing[8],
   },
-  resultTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 16,
+  resultsTitle: {
+    fontSize: theme.typography.xl,
+    fontWeight: theme.typography.bold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[4],
   },
-  categoryCard: {
-    borderWidth: 2,
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 16,
+  complianceCard: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing[5],
+    marginBottom: theme.spacing[4],
+    ...theme.shadows.base,
+  },
+  complianceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  categoryLabel: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 4,
+  complianceTitle: {
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
   },
-  categoryText: {
-    fontSize: 24,
-    fontWeight: 'bold',
+  complianceBadge: {
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[2],
+    borderRadius: theme.borderRadius.full,
+  },
+  complianceBadgeText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.sm,
+    fontWeight: theme.typography.semibold,
   },
   nutrientsCard: {
-    marginBottom: 16,
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing[5],
+    marginBottom: theme.spacing[4],
+    ...theme.shadows.base,
   },
   nutrientsTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 12,
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[4],
   },
   nutrientRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    alignItems: 'center',
+    paddingVertical: theme.spacing[2],
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: theme.colors.borderLight,
   },
   nutrientLabel: {
-    fontSize: 14,
-    color: '#333',
-    fontWeight: '500',
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
+    flex: 1,
   },
   nutrientValue: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
+    color: theme.colors.textPrimary,
   },
-  complianceCard: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    padding: 16,
+  saveButton: {
+    backgroundColor: theme.colors.success,
+    paddingVertical: theme.spacing[4],
+    borderRadius: theme.borderRadius.lg,
+    alignItems: 'center',
+    ...theme.shadows.base,
   },
-  complianceTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 8,
-  },
-  complianceText: {
-    fontSize: 14,
-    color: '#666',
+  saveButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.semibold,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 24,
-    width: '85%',
-    alignItems: 'stretch',
-    elevation: 6,
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing[6],
+    marginHorizontal: theme.spacing[4],
+    width: width - 32,
+    ...theme.shadows.xl,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 8,
-    color: '#007AFF',
-    textAlign: 'center',
+    fontSize: theme.typography.xl,
+    fontWeight: theme.typography.bold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
   },
   modalSubtitle: {
-    fontSize: 14,
-    color: '#333',
-    marginBottom: 16,
-    textAlign: 'center',
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing[5],
+    lineHeight: theme.typography.base * 1.5,
   },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
+  inputContainer: {
+    marginBottom: theme.spacing[4],
   },
   inputLabel: {
-    flex: 1,
-    fontSize: 15,
-    color: '#333',
+    fontSize: theme.typography.sm,
+    fontWeight: theme.typography.medium,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
   },
-  inputBox: {
-    flex: 1,
+  input: {
+    backgroundColor: theme.colors.gray50,
+    borderRadius: theme.borderRadius.md,
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
+    fontSize: theme.typography.base,
+    color: theme.colors.textPrimary,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 6,
-    padding: 8,
-    fontSize: 15,
-    backgroundColor: '#f8f9fa',
-    marginLeft: 8,
+    borderColor: theme.colors.border,
   },
-  modalButtonRow: {
+  modalButtons: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 18,
-  },
-  modalButton: {
-    flex: 1,
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    padding: 12,
-    alignItems: 'center',
-    marginHorizontal: 4,
+    gap: theme.spacing[3],
+    marginTop: theme.spacing[4],
   },
   cancelButton: {
-    backgroundColor: '#aaa',
-  },
-  modalButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  saveButton: {
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    padding: 14,
+    flex: 1,
+    backgroundColor: theme.colors.gray100,
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
     alignItems: 'center',
-    marginTop: 18,
   },
-  saveButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+  cancelButtonText: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
   },
-  productNameInput: {
-    fontSize: 20,
-    height: 56,
-    color: '#222',
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#007AFF',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    backgroundColor: '#fff',
+  submitButton: {
+    flex: 1,
+    backgroundColor: theme.colors.primary,
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
+    alignItems: 'center',
+  },
+  submitButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
+  },
+  warningCard: {
+    backgroundColor: theme.colors.error + '10',
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing[5],
+    marginBottom: theme.spacing[4],
+    borderLeftWidth: 4,
+    borderLeftColor: theme.colors.error,
+    alignItems: 'center',
+  },
+  warningIcon: {
+    fontSize: 32,
+    marginBottom: theme.spacing[2],
+  },
+  warningTitle: {
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.error,
+    marginBottom: theme.spacing[2],
+    textAlign: 'center',
+  },
+  warningText: {
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: theme.typography.base * 1.5,
+    marginBottom: theme.spacing[4],
+  },
+  reportButton: {
+    backgroundColor: theme.colors.error,
+    paddingVertical: theme.spacing[3],
+    paddingHorizontal: theme.spacing[6],
+    borderRadius: theme.borderRadius.md,
+    ...theme.shadows.base,
+  },
+  reportButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.semibold,
   },
 });

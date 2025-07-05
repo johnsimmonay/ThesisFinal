@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
+import { theme } from '../styles/theme';
 
 const MoreScreen: React.FC = () => {
   const { user, logout } = useAuth();
@@ -52,59 +53,93 @@ const MoreScreen: React.FC = () => {
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.content}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Text style={styles.backButtonText}>← Back</Text>
-          </TouchableOpacity>
-          <View style={styles.headerContent}>
-            <Text style={styles.title}>More</Text>
-            <Text style={styles.subtitle}>Additional options and information</Text>
-          </View>
-        </View>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.title}>More</Text>
+        <Text style={styles.subtitle}>Settings & Information</Text>
+      </View>
 
-        {/* User Info Card */}
-        <View style={styles.userCard}>
-          <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user?.username}</Text>
-            <Text style={styles.userRole}>{getRoleDisplayName(user?.role || '')}</Text>
-            {user?.school && (
-              <Text style={styles.userSchool}>{user.school}</Text>
-            )}
-            {user?.location && (
-              <Text style={styles.userLocation}>{user.location}</Text>
-            )}
-          </View>
-        </View>
-
-        {/* Options Section */}
-        <View style={styles.optionsCard}>
-          <Text style={styles.sectionTitle}>Options</Text>
-          
-          <TouchableOpacity style={styles.optionButton} onPress={showHowItWorks}>
-            <Text style={styles.optionButtonText}>❓ How it works</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.optionButton} onPress={navigateToSettings}>
-            <Text style={styles.optionButtonText}>⚙️ Settings</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.optionButton} onPress={handleLogout}>
-            <Text style={styles.optionButtonText}>🚪 Logout</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* App Info */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>About LabelCheck</Text>
-          <Text style={styles.infoText}>
-            LabelCheck is a food label compliance scanner designed to help schools 
-            and administrators ensure that food products meet DepEd nutritional guidelines.
+      {/* User Profile Card */}
+      <View style={styles.profileCard}>
+        <View style={styles.avatarContainer}>
+          <Text style={styles.avatarText}>
+            {user?.username?.charAt(0).toUpperCase() || 'U'}
           </Text>
-          <Text style={styles.versionText}>Version 1.0.0</Text>
         </View>
+        <View style={styles.userInfo}>
+          <Text style={styles.userName}>{user?.username}</Text>
+          <Text style={styles.userRole}>{getRoleDisplayName(user?.role || '')}</Text>
+          {user?.school && (
+            <Text style={styles.userSchool}>{user.school}</Text>
+          )}
+        </View>
+      </View>
+
+      {/* Quick Actions */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        
+        <TouchableOpacity style={styles.actionCard} onPress={showHowItWorks}>
+          <View style={styles.actionIcon}>
+            <Text style={styles.actionIconText}>❓</Text>
+          </View>
+          <View style={styles.actionContent}>
+            <Text style={styles.actionTitle}>How it works</Text>
+            <Text style={styles.actionDescription}>Learn how to use the app</Text>
+          </View>
+          <Text style={styles.actionArrow}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionCard} onPress={navigateToSettings}>
+          <View style={styles.actionIcon}>
+            <Text style={styles.actionIconText}>⚙️</Text>
+          </View>
+          <View style={styles.actionContent}>
+            <Text style={styles.actionTitle}>Settings</Text>
+            <Text style={styles.actionDescription}>App preferences and options</Text>
+          </View>
+          <Text style={styles.actionArrow}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Account Actions */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Account</Text>
+        
+        <TouchableOpacity style={[styles.actionCard, styles.logoutCard]} onPress={handleLogout}>
+          <View style={styles.actionIcon}>
+            <Text style={styles.actionIconText}>🚪</Text>
+          </View>
+          <View style={styles.actionContent}>
+            <Text style={styles.actionTitle}>Logout</Text>
+            <Text style={styles.actionDescription}>Sign out of your account</Text>
+          </View>
+          <Text style={styles.actionArrow}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* App Information */}
+      <View style={styles.infoCard}>
+        <View style={styles.appIcon}>
+          <Text style={styles.appIconText}>🥗</Text>
+        </View>
+        <Text style={styles.appTitle}>LabelCheck</Text>
+        <Text style={styles.appDescription}>
+          Smart food label compliance scanner designed to help schools and administrators 
+          ensure that food products meet DepEd nutritional guidelines.
+        </Text>
+        <View style={styles.appMeta}>
+          <Text style={styles.appVersion}>Version 1.0.0</Text>
+          <Text style={styles.appBuild}>Build 2024.1</Text>
+        </View>
+      </View>
+
+      {/* Footer */}
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>
+          Made with ❤️ for better food safety
+        </Text>
       </View>
     </ScrollView>
   );
@@ -113,140 +148,177 @@ const MoreScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    padding: 20,
+    backgroundColor: theme.colors.background,
   },
   header: {
-    alignItems: 'center',
-    marginBottom: 24,
-    marginTop: 20,
-  },
-  backButton: {
-    position: 'absolute',
-    left: 20,
-    top: 20,
-  },
-  backButtonText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#007AFF',
-  },
-  headerContent: {
-    flex: 1,
-    alignItems: 'center',
+    paddingHorizontal: theme.spacing[6],
+    paddingTop: theme.spacing[16],
+    paddingBottom: theme.spacing[6],
+    backgroundColor: theme.colors.white,
   },
   title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 4,
+    fontSize: theme.typography['2xl'],
+    fontWeight: theme.typography.bold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
   },
   subtitle: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
   },
-  userCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+  profileCard: {
+    backgroundColor: theme.colors.white,
+    marginHorizontal: theme.spacing[6],
+    marginTop: theme.spacing[6],
+    marginBottom: theme.spacing[6],
+    padding: theme.spacing[5],
+    borderRadius: theme.borderRadius.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...theme.shadows.base,
+  },
+  avatarContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: theme.spacing[4],
+  },
+  avatarText: {
+    fontSize: 24,
+    fontWeight: theme.typography.bold,
+    color: theme.colors.white,
   },
   userInfo: {
     flex: 1,
   },
   userName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 4,
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[1],
   },
   userRole: {
-    fontSize: 14,
-    color: '#007AFF',
-    fontWeight: '500',
-    marginBottom: 2,
+    fontSize: theme.typography.sm,
+    color: theme.colors.primary,
+    fontWeight: theme.typography.medium,
+    marginBottom: theme.spacing[1],
   },
   userSchool: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 2,
+    fontSize: theme.typography.sm,
+    color: theme.colors.textSecondary,
   },
-  userLocation: {
-    fontSize: 12,
-    color: '#999',
+  section: {
+    marginHorizontal: theme.spacing[6],
+    marginBottom: theme.spacing[6],
   },
   sectionTitle: {
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[4],
+  },
+  actionCard: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing[4],
+    marginBottom: theme.spacing[3],
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...theme.shadows.sm,
+  },
+  logoutCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: theme.colors.error,
+  },
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.gray100,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: theme.spacing[4],
+  },
+  actionIconText: {
     fontSize: 20,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 16,
   },
-  optionsCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+  actionContent: {
+    flex: 1,
   },
-  optionButton: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e9ecef',
+  actionTitle: {
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[1],
   },
-  optionButtonText: {
-    fontSize: 16,
-    color: '#1a1a1a',
-    fontWeight: '500',
+  actionDescription: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textSecondary,
+  },
+  actionArrow: {
+    fontSize: theme.typography.xl,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.bold,
   },
   infoCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    backgroundColor: theme.colors.white,
+    marginHorizontal: theme.spacing[6],
+    marginBottom: theme.spacing[6],
+    padding: theme.spacing[6],
+    borderRadius: theme.borderRadius.lg,
+    alignItems: 'center',
+    ...theme.shadows.base,
   },
-  infoTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 12,
+  appIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: theme.spacing[4],
   },
-  infoText: {
-    fontSize: 14,
-    color: '#666',
-    lineHeight: 20,
-    marginBottom: 12,
+  appIconText: {
+    fontSize: 40,
   },
-  versionText: {
-    fontSize: 12,
-    color: '#999',
+  appTitle: {
+    fontSize: theme.typography.xl,
+    fontWeight: theme.typography.bold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
+  },
+  appDescription: {
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: theme.typography.base * 1.5,
+    marginBottom: theme.spacing[4],
+  },
+  appMeta: {
+    flexDirection: 'row',
+    gap: theme.spacing[4],
+  },
+  appVersion: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.medium,
+  },
+  appBuild: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.medium,
+  },
+  footer: {
+    paddingHorizontal: theme.spacing[6],
+    paddingVertical: theme.spacing[8],
+    alignItems: 'center',
+  },
+  footerText: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textTertiary,
     textAlign: 'center',
   },
 });
