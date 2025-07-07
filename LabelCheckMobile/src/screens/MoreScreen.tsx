@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Image,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
@@ -122,7 +123,7 @@ const MoreScreen: React.FC = () => {
       {/* App Information */}
       <View style={styles.infoCard}>
         <View style={styles.appIcon}>
-          <Text style={styles.appIconText}>🥗</Text>
+          <Image source={require('../../assets/mobile_app.png')} style={{ width: 50, height: 50, resizeMode: 'contain' }} />
         </View>
         <Text style={styles.appTitle}>LabelCheck</Text>
         <Text style={styles.appDescription}>

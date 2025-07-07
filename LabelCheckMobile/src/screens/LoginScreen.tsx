@@ -11,6 +11,7 @@ import {
   Platform,
   ScrollView,
   Dimensions,
+  Image,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -75,7 +76,7 @@ const LoginScreen: React.FC = () => {
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.logoContainer}>
-              <Text style={styles.logo}>🥗</Text>
+              <Image source={require('../../assets/mobile_app.png')} style={{ width: 100, height: 100, resizeMode: 'contain' }} />
             </View>
             <Text style={styles.title}>LabelCheck</Text>
             <Text style={styles.subtitle}>Smart Food Label Compliance Scanner</Text>

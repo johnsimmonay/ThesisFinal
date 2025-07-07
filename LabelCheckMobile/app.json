@@ -1,4 +1,10 @@
 {
   "name": "LabelCheckMobile",
-  "displayName": "LabelCheckMobile"
+  "displayName": "LabelCheckMobile",
+  "splash": {
+    "image": "./assets/mobile_app.png",
+    "resizeMode": "contain",
+    "backgroundColor": "#ffffff"
+  }
 }
+
