@@ -229,41 +229,47 @@ const ReportsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Guest Reports</Text>
-        <Text style={styles.subtitle}>
-          Reports from guest users about non-compliant products
-        </Text>
-      </View>
-
-      {/* Statistics */}
-      {renderStats()}
-
-      {/* Filters */}
-      {renderFilters()}
-
-      {/* Reports List */}
-      {reports.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyIcon}>📋</Text>
-          <Text style={styles.emptyTitle}>No Reports Found</Text>
-          <Text style={styles.emptySubtitle}>
-            {statusFilter === 'all' 
-              ? 'No reports have been submitted yet.'
-              : `No ${statusFilter} reports found.`
-            }
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Guest Reports</Text>
+          <Text style={styles.subtitle}>
+            Reports from guest users about non-compliant products
           </Text>
         </View>
-      ) : (
-        <FlatList
-          data={reports}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderReportItem}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
+
+        {/* Statistics */}
+        {renderStats()}
+
+        {/* Filters */}
+        {renderFilters()}
+
+        {/* Reports List */}
+        {reports.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyIcon}>📋</Text>
+            <Text style={styles.emptyTitle}>No Reports Found</Text>
+            <Text style={styles.emptySubtitle}>
+              {statusFilter === 'all' 
+                ? 'No reports have been submitted yet.'
+                : `No ${statusFilter} reports found.`
+              }
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.reportsContainer}>
+            {reports.map((item) => (
+              <View key={item.id.toString()}>
+                {renderReportItem({ item })}
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
 
       {/* Report Detail Modal */}
       <Modal
@@ -322,7 +328,7 @@ const ReportsScreen: React.FC = () => {
                   <View style={styles.detailSection}>
                     <Text style={styles.sectionTitle}>Product Image</Text>
                     <Image
-                      source={{ uri: `${scanAPI.baseURL}/reports/image/${selectedReport.imageUrl}` }}
+                      source={{ uri: `http://192.168.1.2:3000/reports/image/${selectedReport.imageUrl}` }}
                       style={styles.productImage}
                       resizeMode="contain"
                     />
@@ -334,25 +340,25 @@ const ReportsScreen: React.FC = () => {
                       <View style={styles.nutritionItem}>
                         <Text style={styles.nutritionLabel}>Carbs</Text>
                         <Text style={styles.nutritionValue}>
-                          {selectedReport.scanResult.totalCarb || 'N/A'}g
+                          {selectedReport.scanResult.totalCarb !== null && selectedReport.scanResult.totalCarb !== undefined ? `${selectedReport.scanResult.totalCarb}g` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
                         <Text style={styles.nutritionLabel}>Sodium</Text>
                         <Text style={styles.nutritionValue}>
-                          {selectedReport.scanResult.sodium || 'N/A'}mg
+                          {selectedReport.scanResult.sodium !== null && selectedReport.scanResult.sodium !== undefined ? `${selectedReport.scanResult.sodium}mg` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
                         <Text style={styles.nutritionLabel}>Sat Fat</Text>
                         <Text style={styles.nutritionValue}>
-                          {selectedReport.scanResult.satFat || 'N/A'}g
+                          {selectedReport.scanResult.satFat !== null && selectedReport.scanResult.satFat !== undefined ? `${selectedReport.scanResult.satFat}g` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
                         <Text style={styles.nutritionLabel}>Trans Fat</Text>
                         <Text style={styles.nutritionValue}>
-                          {selectedReport.scanResult.transFat || 'N/A'}g
+                          {selectedReport.scanResult.transFat !== null && selectedReport.scanResult.transFat !== undefined ? `${selectedReport.scanResult.transFat}g` : 'N/A'}
                         </Text>
                       </View>
                     </View>
@@ -415,6 +421,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: theme.spacing[8],
+  },
+  reportsContainer: {
+    paddingHorizontal: theme.spacing[6],
   },
   loadingContainer: {
     flex: 1,

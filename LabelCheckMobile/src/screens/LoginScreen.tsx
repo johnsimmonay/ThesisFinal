@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   Dimensions,
   Image,
 } from 'react-native';
@@ -30,7 +29,6 @@ const LoginScreen: React.FC = () => {
       Alert.alert('Error', 'Please enter both username and password');
       return;
     }
-
     try {
       setIsLoggingIn(true);
       await login(username.trim(), password.trim());
@@ -71,101 +69,83 @@ const LoginScreen: React.FC = () => {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.logoContainer}>
-              <Image source={require('../../assets/mobile_app.png')} style={{ width: 100, height: 100, resizeMode: 'contain' }} />
-            </View>
-            <Text style={styles.title}>LabelCheck</Text>
-            <Text style={styles.subtitle}>Smart Food Label Compliance Scanner</Text>
-            <Text style={styles.description}>
-              Scan nutrition labels and get instant compliance analysis
-            </Text>
+      <View style={styles.content}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.logoContainer}>
+            <Image source={require('../../assets/mobile_app.png')} style={{ width: 60, height: 60, resizeMode: 'contain' }} />
           </View>
-
-          {/* Login Form */}
-          <View style={styles.form}>
-            <Text style={styles.formTitle}>Welcome Back</Text>
-            <Text style={styles.formSubtitle}>Sign in to your account</Text>
-            
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Username</Text>
-              <TextInput
-                style={styles.input}
-                value={username}
-                onChangeText={setUsername}
-                placeholder="Enter your username"
-                placeholderTextColor="#9ca3af"
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!isLoggingIn && !isAnonymousLoggingIn}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Password</Text>
-              <TextInput
-                style={styles.input}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Enter your password"
-                placeholderTextColor="#9ca3af"
-                secureTextEntry
-                editable={!isLoggingIn && !isAnonymousLoggingIn}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={styles.forgotPassword}
-              onPress={handleForgotPassword}
-              disabled={isLoggingIn || isAnonymousLoggingIn}
-            >
-              <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.loginButton, isLoggingIn && styles.disabledButton]}
-              onPress={handleLogin}
-              disabled={isLoggingIn || isAnonymousLoggingIn}
-              activeOpacity={0.8}
-            >
-              {isLoggingIn ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.loginButtonText}>Sign In</Text>
-              )}
-            </TouchableOpacity>
-
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.anonymousButton, isAnonymousLoggingIn && styles.disabledButton]}
-              onPress={handleAnonymousLogin}
-              disabled={isLoggingIn || isAnonymousLoggingIn}
-              activeOpacity={0.8}
-            >
-              {isAnonymousLoggingIn ? (
-                <ActivityIndicator color="#6366f1" />
-              ) : (
-                <Text style={styles.anonymousButtonText}>Continue as Guest</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Footer */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              Guest users have limited access to scanning features
-            </Text>
-          </View>
+          <Text style={styles.title}>LabelCheck</Text>
+          <Text style={styles.subtitle}>Food Label Scanner</Text>
         </View>
-      </ScrollView>
+
+        {/* Login Form */}
+        <View style={styles.form}>
+          <Text style={styles.formTitle}>Sign In</Text>
+          <View style={styles.inputContainer}>
+            <Text style={styles.label}>Username</Text>
+            <TextInput
+              style={styles.input}
+              value={username}
+              onChangeText={setUsername}
+              placeholder="Enter your username"
+              placeholderTextColor="#9ca3af"
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!isLoggingIn && !isAnonymousLoggingIn}
+
+            />
+          </View>
+          <View style={styles.inputContainer}>
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Enter your password"
+              placeholderTextColor="#9ca3af"
+              secureTextEntry
+              editable={!isLoggingIn && !isAnonymousLoggingIn}
+
+            />
+          </View>
+          <TouchableOpacity
+            style={styles.forgotPassword}
+            onPress={handleForgotPassword}
+            disabled={isLoggingIn || isAnonymousLoggingIn}
+          >
+            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.loginButton, isLoggingIn && styles.disabledButton]}
+            onPress={handleLogin}
+            disabled={isLoggingIn || isAnonymousLoggingIn}
+            activeOpacity={0.8}
+          >
+            {isLoggingIn ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.loginButtonText}>Sign In</Text>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.anonymousButton, isAnonymousLoggingIn && styles.disabledButton]}
+            onPress={handleAnonymousLogin}
+            disabled={isLoggingIn || isAnonymousLoggingIn}
+            activeOpacity={0.8}
+          >
+            {isAnonymousLoggingIn ? (
+              <ActivityIndicator color="#6366f1" />
+            ) : (
+              <Text style={styles.anonymousButtonText}>Continue as Guest</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+        {/* Minimal Footer */}
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Guest access is limited</Text>
+        </View>
+      </View>
     </KeyboardAvoidingView>
   );
 };
@@ -175,170 +155,118 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8fafc',
   },
-  scrollContainer: {
-    flexGrow: 1,
-  },
   content: {
     flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 24,
+    paddingBottom: 16,
+    justifyContent: 'center',
   },
   header: {
     alignItems: 'center',
-    marginBottom: 48,
+    marginBottom: 16,
   },
   logoContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     backgroundColor: '#6366f1',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 8,
     shadowColor: '#6366f1',
-    shadowOffset: {
-      width: 0,
-      height: 8,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  logo: {
-    fontSize: 40,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
   },
   title: {
-    fontSize: 32,
+    fontSize: 22,
     fontWeight: 'bold',
-    color: '#1e293b',
+    color: '#22223b',
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 18,
+    fontSize: 14,
     color: '#6366f1',
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  description: {
-    fontSize: 16,
-    color: '#64748b',
-    textAlign: 'center',
-    lineHeight: 24,
+    marginBottom: 12,
   },
   form: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 32,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
     shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
   },
   formTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1e293b',
-    marginBottom: 4,
-  },
-  formSubtitle: {
     fontSize: 16,
-    color: '#64748b',
-    marginBottom: 32,
+    fontWeight: '600',
+    color: '#22223b',
+    marginBottom: 16,
+    textAlign: 'center',
   },
   inputContainer: {
-    marginBottom: 20,
+    marginBottom: 12,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 8,
+    fontSize: 12,
+    color: '#6366f1',
+    marginBottom: 2,
   },
   input: {
-    backgroundColor: '#f8fafc',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 16,
-    color: '#1e293b',
+    height: 44,
+    borderColor: '#e5e7eb',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    backgroundColor: '#f3f4f6',
+    color: '#22223b',
   },
   forgotPassword: {
     alignSelf: 'flex-end',
-    marginBottom: 24,
+    marginBottom: 12,
   },
   forgotPasswordText: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#6366f1',
-    fontWeight: '500',
   },
   loginButton: {
     backgroundColor: '#6366f1',
-    borderRadius: 12,
-    paddingVertical: 16,
+    borderRadius: 8,
+    paddingVertical: 10,
     alignItems: 'center',
-    marginBottom: 16,
-    shadowColor: '#6366f1',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    marginBottom: 12,
   },
   loginButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  anonymousButton: {
+    backgroundColor: '#e0e7ff',
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  anonymousButtonText: {
+    color: '#6366f1',
+    fontSize: 15,
     fontWeight: '600',
   },
   disabledButton: {
     opacity: 0.6,
   },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 24,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#e2e8f0',
-  },
-  dividerText: {
-    marginHorizontal: 16,
-    fontSize: 14,
-    color: '#64748b',
-    fontWeight: '500',
-  },
-  anonymousButton: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#6366f1',
-  },
-  anonymousButtonText: {
-    color: '#6366f1',
-    fontSize: 16,
-    fontWeight: '600',
-  },
   footer: {
-    marginTop: 32,
     alignItems: 'center',
+    marginTop: 20,
   },
   footerText: {
-    fontSize: 14,
-    color: '#64748b',
-    textAlign: 'center',
-    lineHeight: 20,
+    fontSize: 12,
+    color: '#9ca3af',
   },
 });
 

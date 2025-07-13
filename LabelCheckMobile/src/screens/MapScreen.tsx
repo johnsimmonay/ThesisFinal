@@ -11,6 +11,7 @@ import {
 import MapView, { Marker, Callout } from 'react-native-maps';
 import { authAPI } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useFocusEffect } from '@react-navigation/native';
 
 interface SchoolData {
   school: string;
@@ -33,6 +34,14 @@ const MapScreen: React.FC = () => {
     longitudeDelta: 0.5,
   };
 
+  // Force reload data when screen is focused
+  useFocusEffect(
+    React.useCallback(() => {
+      console.log('MapScreen focused - reloading data');
+      loadMapData();
+    }, [])
+  );
+
   useEffect(() => {
     loadMapData();
   }, []);
@@ -40,10 +49,12 @@ const MapScreen: React.FC = () => {
   const loadMapData = async () => {
     try {
       setLoading(true);
+      console.log('Loading map data...');
       
       // Try to load from API first
       try {
         const data = await authAPI.getMapSchools();
+        console.log('API data loaded:', data.length, 'schools');
         setSchools(data);
         return;
       } catch (apiError) {
@@ -53,37 +64,38 @@ const MapScreen: React.FC = () => {
       // Fallback to sample data if API fails
       const sampleSchools: SchoolData[] = [
         {
-          school: 'Lincoln High School',
-          coordinates: { latitude: 40.7128, longitude: -74.0060 }, // New York City
+          school: 'Manila Science High School',
+          coordinates: { latitude: 14.5995, longitude: 120.9842 }, // Manila
           compliance: 'GREEN',
           lastScanDate: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
         },
         {
-          school: 'Washington Elementary',
-          coordinates: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
+          school: 'Cebu City National Science High School',
+          coordinates: { latitude: 10.3157, longitude: 123.8854 }, // Cebu
           compliance: 'YELLOW',
           lastScanDate: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(), // 6 hours ago
         },
         {
-          school: 'Franklin Middle School',
-          coordinates: { latitude: 41.8781, longitude: -87.6298 }, // Chicago
+          school: 'Davao City National High School',
+          coordinates: { latitude: 7.1907, longitude: 125.4553 }, // Davao
           compliance: 'RED',
           lastScanDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
         },
         {
-          school: 'Jefferson Academy',
-          coordinates: { latitude: 29.7604, longitude: -95.3698 }, // Houston
+          school: 'Baguio City National High School',
+          coordinates: { latitude: 16.4023, longitude: 120.5960 }, // Baguio
           compliance: 'GREEN',
           lastScanDate: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(), // 12 hours ago
         },
         {
-          school: 'Roosevelt Elementary',
-          coordinates: { latitude: 33.7490, longitude: -84.3880 }, // Atlanta
+          school: 'Iloilo National High School',
+          coordinates: { latitude: 10.7202, longitude: 122.5621 }, // Iloilo
           compliance: 'NoData',
           lastScanDate: null,
         },
       ];
 
+      console.log('Sample data loaded:', sampleSchools.length, 'schools');
       setSchools(sampleSchools);
     } catch (error: any) {
       console.error('Error loading map data:', error);
@@ -171,6 +183,7 @@ const MapScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <MapView
+        key={schools.length}
         style={styles.map}
         initialRegion={defaultRegion}
         showsUserLocation={true}

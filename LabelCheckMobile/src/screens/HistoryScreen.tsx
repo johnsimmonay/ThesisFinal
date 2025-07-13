@@ -151,6 +151,20 @@ const HistoryScreen: React.FC = () => {
     const itemId = item.id?.toString() || item.timestamp;
     const isSelected = selectedItems.has(itemId);
 
+    // Handle both data structures: backend (nested scanResult) and guest (flat)
+    const scanData = item.scanResult || item;
+    const category = scanData.category || 'UNKNOWN';
+    const totalCarb = scanData.totalCarb;
+    const sodium = scanData.sodium;
+    const satFat = scanData.satFat;
+    const transFat = scanData.transFat;
+
+    // Helper function to format nutrient values (handle 0 values correctly)
+    const formatNutrientValue = (value: number | null | undefined, unit: string) => {
+      if (value === null || value === undefined) return `N/A`;
+      return `${value}${unit}`;
+    };
+
     return (
       <TouchableOpacity
         style={[
@@ -184,10 +198,10 @@ const HistoryScreen: React.FC = () => {
             </View>
             <View style={[
               styles.complianceBadge,
-              { backgroundColor: getComplianceColor(item.scanResult?.category || 'UNKNOWN') }
+              { backgroundColor: getComplianceColor(category) }
             ]}>
               <Text style={styles.complianceText}>
-                {getComplianceEmoji(item.scanResult?.category || 'UNKNOWN')} {item.scanResult?.category || 'N/A'}
+                {getComplianceEmoji(category)} {category}
               </Text>
             </View>
           </View>
@@ -196,25 +210,25 @@ const HistoryScreen: React.FC = () => {
             <View style={styles.nutritionRow}>
               <Text style={styles.nutritionLabel}>Carbs:</Text>
               <Text style={styles.nutritionValue}>
-                {item.scanResult?.totalCarb || 'N/A'}g
+                {formatNutrientValue(totalCarb, 'g')}
               </Text>
             </View>
             <View style={styles.nutritionRow}>
               <Text style={styles.nutritionLabel}>Sodium:</Text>
               <Text style={styles.nutritionValue}>
-                {item.scanResult?.sodium || 'N/A'}mg
+                {formatNutrientValue(sodium, 'mg')}
               </Text>
             </View>
             <View style={styles.nutritionRow}>
               <Text style={styles.nutritionLabel}>Sat Fat:</Text>
               <Text style={styles.nutritionValue}>
-                {item.scanResult?.satFat || 'N/A'}g
+                {formatNutrientValue(satFat, 'g')}
               </Text>
             </View>
             <View style={styles.nutritionRow}>
               <Text style={styles.nutritionLabel}>Trans Fat:</Text>
               <Text style={styles.nutritionValue}>
-                {item.scanResult?.transFat || 'N/A'}g
+                {formatNutrientValue(transFat, 'g')}
               </Text>
             </View>
           </View>

@@ -61,7 +61,9 @@ const SchoolsScreen: React.FC = () => {
             };
 
             history.forEach((scan: any) => {
-              const category = scan.scanResult?.category;
+              // Handle both data structures: backend (nested scanResult) and guest (flat)
+              const scanData = scan.scanResult || scan;
+              const category = scanData.category;
               if (category === 'GREEN') complianceStats.green++;
               else if (category === 'YELLOW') complianceStats.yellow++;
               else if (category === 'RED') complianceStats.red++;
@@ -165,33 +167,53 @@ const SchoolsScreen: React.FC = () => {
         <View style={styles.recentScans}>
           <Text style={styles.recentScansTitle}>Recent Scans</Text>
           {item.recentScans.length > 0 ? (
-            item.recentScans.map((scan, index) => (
-              <View key={scan.id || index} style={styles.scanItem}>
-                <View style={styles.scanHeader}>
-                  <Text style={styles.foodName}>
-                    {scan.foodName || 'Unnamed Food'}
-                  </Text>
-                  <Text style={[
-                    styles.complianceBadge,
-                    { color: getComplianceColor(scan.category) }
-                  ]}>
-                    {getComplianceEmoji(scan.category)} {scan.category}
-                  </Text>
-                </View>
-                <Text style={styles.scanDate}>
-                  {formatDate(scan.timestamp)}
-                </Text>
-                {scan.scanResult && (
-                  <View style={styles.nutritionInfo}>
-                    <Text style={styles.nutritionText}>
-                      Carbs: {scan.scanResult.totalCarb || 'N/A'}g | 
-                      Sodium: {scan.scanResult.sodium || 'N/A'}mg | 
-                      Sat Fat: {scan.scanResult.satFat || 'N/A'}g
+            item.recentScans.map((scan, index) => {
+              // Handle both data structures: backend (nested scanResult) and guest (flat)
+              const scanData = scan.scanResult || scan;
+              const category = scanData.category || 'UNKNOWN';
+              
+              return (
+                <View key={scan.id || index} style={styles.scanItem}>
+                  <View style={styles.scanHeader}>
+                    <Text style={styles.foodName}>
+                      {scan.foodName || 'Unnamed Food'}
+                    </Text>
+                    <Text style={[
+                      styles.complianceBadge,
+                      { color: getComplianceColor(category) }
+                    ]}>
+                      {getComplianceEmoji(category)} {category}
                     </Text>
                   </View>
-                )}
-              </View>
-            ))
+                  <Text style={styles.scanDate}>
+                    {formatDate(scan.timestamp)}
+                  </Text>
+                  {(() => {
+                    // Handle both data structures: backend (nested scanResult) and guest (flat)
+                    const scanData = scan.scanResult || scan;
+                    const totalCarb = scanData.totalCarb;
+                    const sodium = scanData.sodium;
+                    const satFat = scanData.satFat;
+                    
+                    // Helper function to format nutrient values (handle 0 values correctly)
+                    const formatNutrientValue = (value: number | null | undefined, unit: string) => {
+                      if (value === null || value === undefined) return `N/A`;
+                      return `${value}${unit}`;
+                    };
+                    
+                    return (
+                      <View style={styles.nutritionInfo}>
+                        <Text style={styles.nutritionText}>
+                          Carbs: {formatNutrientValue(totalCarb, 'g')} | 
+                          Sodium: {formatNutrientValue(sodium, 'mg')} | 
+                          Sat Fat: {formatNutrientValue(satFat, 'g')}
+                        </Text>
+                      </View>
+                    );
+                  })()}
+                </View>
+              );
+            })
           ) : (
             <Text style={styles.noScans}>No scans yet</Text>
           )}
