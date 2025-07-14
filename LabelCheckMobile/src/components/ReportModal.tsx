@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { theme } from '../styles/theme';
 import { scanAPI } from '../services/api';
+import { LocationService } from '../services/locationService';
+import { useAuth } from '../contexts/AuthContext';
 
 const { width } = Dimensions.get('window');
 
@@ -34,6 +36,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
   scanResult,
   productImage,
 }) => {
+  const { user } = useAuth();
   const [reporterName, setReporterName] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -95,11 +98,6 @@ const ReportModal: React.FC<ReportModalProps> = ({
 
   const handleSubmit = async () => {
     // Validation
-    if (!schoolName.trim()) {
-      Alert.alert('Error', 'Please select a school');
-      return;
-    }
-
     if (!phoneNumber.trim()) {
       Alert.alert('Error', 'Please enter your phone number');
       return;
@@ -121,6 +119,23 @@ const ReportModal: React.FC<ReportModalProps> = ({
     setLoading(true);
 
     try {
+      // For guest users, temporarily allow manual school selection
+      if (user?.role === 'anonymous') {
+        console.log('Guest user - allowing manual school selection');
+        if (!schoolName.trim()) {
+          Alert.alert('Error', 'Please select a school from the dropdown');
+          setLoading(false);
+          return;
+        }
+      } else {
+        // For non-guest users, validate school selection
+        if (!schoolName.trim()) {
+          Alert.alert('Error', 'Please select a school');
+          setLoading(false);
+          return;
+        }
+      }
+
       // Create form data for image upload
       const formData = new FormData();
       formData.append('reporterName', reporterName);
@@ -129,14 +144,23 @@ const ReportModal: React.FC<ReportModalProps> = ({
       formData.append('productName', productName);
       formData.append('scanResult', JSON.stringify(scanResult));
       
-      // Add image file
+      // Add image file with better error handling
+      try {
       const imageFile = {
         uri: productImage,
         type: 'image/jpeg',
         name: 'product-image.jpg',
       };
       formData.append('image', imageFile as any);
+        console.log('FormData created successfully');
+      } catch (imageError) {
+        console.error('Error creating image file:', imageError);
+        Alert.alert('Error', 'Failed to process image file');
+        setLoading(false);
+        return;
+      }
 
+      console.log('Submitting report...');
       await scanAPI.submitReport(formData);
 
       Alert.alert(
@@ -158,10 +182,21 @@ const ReportModal: React.FC<ReportModalProps> = ({
       );
     } catch (error: any) {
       console.error('Error submitting report:', error);
-      Alert.alert(
-        'Submission Failed',
-        error.response?.data?.error || 'Failed to submit report. Please try again.'
-      );
+      console.error('Error details:', {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status,
+        stack: error.stack
+      });
+      
+      let errorMessage = 'Failed to submit report. Please try again.';
+      if (error.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      Alert.alert('Submission Failed', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -352,52 +387,49 @@ const styles = StyleSheet.create({
     lineHeight: theme.typography.base * 1.5,
   },
   warningCard: {
-    backgroundColor: theme.colors.error + '10',
-    margin: theme.spacing[6],
+    backgroundColor: '#fef3c7',
+    borderLeftWidth: 4,
+    borderLeftColor: '#f59e0b',
+    margin: theme.spacing[4],
     padding: theme.spacing[4],
     borderRadius: theme.borderRadius.md,
-    borderLeftWidth: 4,
-    borderLeftColor: theme.colors.error,
-    alignItems: 'center',
   },
   warningIcon: {
-    fontSize: 32,
+    fontSize: 24,
     marginBottom: theme.spacing[2],
   },
   warningTitle: {
     fontSize: theme.typography.lg,
     fontWeight: theme.typography.semibold,
-    color: theme.colors.error,
+    color: '#92400e',
     marginBottom: theme.spacing[2],
-    textAlign: 'center',
   },
   warningText: {
-    fontSize: theme.typography.base,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: theme.typography.base * 1.5,
+    fontSize: theme.typography.sm,
+    color: '#92400e',
+    lineHeight: theme.typography.sm * 1.5,
   },
   form: {
-    padding: theme.spacing[6],
+    padding: theme.spacing[4],
   },
   inputContainer: {
     marginBottom: theme.spacing[4],
   },
   label: {
     fontSize: theme.typography.sm,
-    fontWeight: theme.typography.medium,
+    fontWeight: theme.typography.semibold,
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing[2],
   },
   input: {
-    backgroundColor: theme.colors.gray50,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
     borderRadius: theme.borderRadius.md,
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: theme.spacing[3],
     paddingVertical: theme.spacing[3],
     fontSize: theme.typography.base,
     color: theme.colors.textPrimary,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.white,
   },
   helperText: {
     fontSize: theme.typography.xs,
@@ -416,10 +448,10 @@ const styles = StyleSheet.create({
   },
   dropdown: {
     backgroundColor: theme.colors.white,
-    borderRadius: theme.borderRadius.md,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    marginTop: theme.spacing[2],
+    borderColor: theme.colors.borderLight,
+    borderRadius: theme.borderRadius.md,
+    marginTop: theme.spacing[1],
     maxHeight: 200,
   },
   dropdownItem: {
@@ -429,7 +461,7 @@ const styles = StyleSheet.create({
   },
   dropdownSchoolName: {
     fontSize: theme.typography.base,
-    fontWeight: theme.typography.medium,
+    fontWeight: theme.typography.semibold,
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing[1],
   },
@@ -441,24 +473,23 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing[4],
   },
   imagePreview: {
-    backgroundColor: theme.colors.gray50,
+    backgroundColor: theme.colors.gray100,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing[4],
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
   },
   imageText: {
     fontSize: theme.typography.base,
     color: theme.colors.textSecondary,
   },
   submitButton: {
-    backgroundColor: theme.colors.error,
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.md,
     paddingVertical: theme.spacing[4],
-    borderRadius: theme.borderRadius.lg,
     alignItems: 'center',
     marginBottom: theme.spacing[3],
-    ...theme.shadows.base,
   },
   submitButtonText: {
     color: theme.colors.white,
@@ -470,14 +501,14 @@ const styles = StyleSheet.create({
   },
   cancelButton: {
     backgroundColor: theme.colors.gray100,
-    paddingVertical: theme.spacing[3],
-    borderRadius: theme.borderRadius.lg,
+    borderRadius: theme.borderRadius.md,
+    paddingVertical: theme.spacing[4],
     alignItems: 'center',
   },
   cancelButtonText: {
     color: theme.colors.textSecondary,
     fontSize: theme.typography.base,
-    fontWeight: theme.typography.medium,
+    fontWeight: theme.typography.semibold,
   },
 });
 

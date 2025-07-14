@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
   Dimensions,
+  Linking,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
@@ -33,6 +34,19 @@ const HomeScreen: React.FC = () => {
 
   const navigateToMore = () => {
     navigation.navigate('More' as never);
+  };
+
+  const openDepEdGuidelines = async () => {
+    const url = 'https://www.deped.gov.ph/wp-content/uploads/2017/03/DO_s2017_013.pdf';
+    try {
+      await Linking.openURL(url);
+    } catch (error) {
+      console.error('Error opening URL:', error);
+      Alert.alert(
+        'Error', 
+        'Cannot open the document. Please check your internet connection and try again.'
+      );
+    }
   };
 
   const getRoleDisplayName = (role: string) => {
@@ -140,7 +154,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.tabContentText}>
               Guidelines on Healthy Food and Beverage Choices in Schools and in DepEd Offices
             </Text>
-            <TouchableOpacity style={styles.linkButton}>
+            <TouchableOpacity style={styles.linkButton} onPress={openDepEdGuidelines}>
               <Text style={styles.linkButtonText}>📄 Read Full Document</Text>
             </TouchableOpacity>
           </View>

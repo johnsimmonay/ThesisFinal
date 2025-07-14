@@ -12,6 +12,8 @@ import {
   Modal,
   TextInput,
   Dimensions,
+  PermissionsAndroid,
+  Platform,
 } from 'react-native';
 import { launchCamera, launchImageLibrary, Asset } from 'react-native-image-picker';
 import { scanAPI } from './src/services/api';
@@ -51,12 +53,50 @@ export default function ScanScreen() {
     });
   };
 
-  const takePhoto = () => {
+  const requestCameraPermission = async () => {
+    if (Platform.OS === 'android') {
+      try {
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.CAMERA,
+          {
+            title: 'Camera Permission',
+            message: 'LabelCheck needs access to your camera to take photos of nutrition labels.',
+            buttonNeutral: 'Ask Me Later',
+            buttonNegative: 'Cancel',
+            buttonPositive: 'OK',
+          }
+        );
+        return granted === PermissionsAndroid.RESULTS.GRANTED;
+      } catch (err) {
+        Alert.alert('Permission Error', 'Failed to request camera permission.');
+        return false;
+      }
+    }
+    // iOS permissions are handled by the library
+    return true;
+  };
+
+  const takePhoto = async () => {
+    const hasPermission = await requestCameraPermission();
+    if (!hasPermission) {
+      Alert.alert('Camera Permission Denied', 'Please enable camera access in your device settings to take a photo.');
+      return;
+    }
     launchCamera({ mediaType: 'photo' }, (resp) => {
+      if (resp.didCancel) {
+        // User cancelled
+        return;
+      }
+      if (resp.errorCode) {
+        Alert.alert('Camera Error', resp.errorMessage || 'Failed to open camera.');
+        return;
+      }
       const asset: Asset | undefined = resp.assets?.[0];
       if (asset?.uri) {
         setPhotoUri(asset.uri);
         setResult(null);
+      } else {
+        Alert.alert('Camera Error', 'No image was captured.');
       }
     });
   };
@@ -220,16 +260,21 @@ export default function ScanScreen() {
             <Text style={styles.uploadIcon}>📷</Text>
             <Text style={styles.uploadTitle}>Take or Select Photo</Text>
             <Text style={styles.uploadSubtitle}>
-              Capture a clear image of the nutrition facts panel
+              {user?.role === 'anonymous' 
+                ? 'Take a photo of the nutrition facts panel (camera only)'
+                : 'Capture a clear image of the nutrition facts panel'
+              }
             </Text>
             
             <View style={styles.uploadButtons}>
               <TouchableOpacity style={styles.uploadButton} onPress={takePhoto}>
                 <Text style={styles.uploadButtonText}>📸 Camera</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.uploadButton} onPress={selectPhoto}>
-                <Text style={styles.uploadButtonText}>📁 Gallery</Text>
-              </TouchableOpacity>
+              {user?.role !== 'anonymous' && (
+                <TouchableOpacity style={styles.uploadButton} onPress={selectPhoto}>
+                  <Text style={styles.uploadButtonText}>📁 Gallery</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         )}

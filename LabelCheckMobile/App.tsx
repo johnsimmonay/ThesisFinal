@@ -2,7 +2,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, View, StyleSheet, Text } from 'react-native';
-
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
@@ -41,7 +41,9 @@ const AppNavigator: React.FC = () => {
   // Guest or anonymous: show History, not Schools
 
   return (
-    <NavigationContainer>
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1 }} edges={['bottom', 'left', 'right']}>
+      <NavigationContainer>
       <Tab.Navigator
         screenOptions={({ route }) => ({
           headerShown: false,
@@ -119,6 +121,8 @@ const AppNavigator: React.FC = () => {
         />
       </Tab.Navigator>
     </NavigationContainer>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

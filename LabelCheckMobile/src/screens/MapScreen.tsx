@@ -8,7 +8,7 @@ import {
   Dimensions,
   TouchableOpacity,
 } from 'react-native';
-import MapView, { Marker, Callout } from 'react-native-maps';
+import MapView, { Marker, Callout, MarkerAnimated } from 'react-native-maps';
 import { authAPI } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useFocusEffect } from '@react-navigation/native';
@@ -195,9 +195,11 @@ const MapScreen: React.FC = () => {
             coordinate={school.coordinates!}
             title={school.school}
             description={`Compliance: ${getComplianceText(school.compliance)}`}
-            pinColor={getPinColor(school.compliance)}
             onPress={() => setSelectedSchool(school)}
           >
+            <View style={[styles.customMarker, { backgroundColor: getPinColor(school.compliance) }]}>
+              <Text style={styles.markerText}>{getComplianceEmoji(school.compliance)}</Text>
+            </View>
             <Callout
               tooltip
               onPress={() => setSelectedSchool(school)}
@@ -389,6 +391,25 @@ const styles = StyleSheet.create({
   floatingRefreshButtonText: {
     fontSize: 20,
     color: 'white',
+  },
+  customMarker: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: 'white',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  markerText: {
+    fontSize: 16,
+    color: 'white',
+    fontWeight: 'bold',
   },
 });
 

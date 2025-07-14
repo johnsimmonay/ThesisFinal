@@ -134,11 +134,186 @@ router.get('/schools', authenticateToken, async (req, res) => {
   try {
     const schools = await User.findAll({
       where: { role: 'admin' },
-      attributes: ['school', 'location'],
+      attributes: ['id', 'username', 'school', 'location', 'isActive', 'createdAt'],
+      order: [['school', 'ASC']]
     });
     res.json(schools);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch schools', details: err.message });
+  }
+});
+
+// GET /schools/:id - get school details (superadmin only)
+router.get('/schools/:id', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
+  try {
+    const school = await User.findOne({
+      where: { 
+        id: req.params.id,
+        role: 'admin'
+      },
+      attributes: ['id', 'username', 'school', 'location', 'isActive', 'createdAt']
+    });
+    
+    if (!school) {
+      return res.status(404).json({ error: 'School not found' });
+    }
+    
+    res.json(school);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch school', details: err.message });
+  }
+});
+
+// POST /schools/add - add new school (superadmin only)
+router.post('/schools/add', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
+  
+  try {
+    const { username, password, school, location } = req.body;
+    
+    // Validation
+    if (!username || !password || !school) {
+      return res.status(400).json({ error: 'Username, password, and school name are required' });
+    }
+    
+    // Check if username already exists
+    const existingUser = await User.findOne({ where: { username } });
+    if (existingUser) {
+      return res.status(400).json({ error: 'Username already exists' });
+    }
+    
+    // Check if school name already exists
+    const existingSchool = await User.findOne({ where: { school } });
+    if (existingSchool) {
+      return res.status(400).json({ error: 'School name already exists' });
+    }
+    
+    // Create new school admin
+    const newSchool = await User.create({
+      username,
+      password,
+      role: 'admin',
+      school,
+      location: location || null,
+      isActive: true
+    });
+    
+    res.status(201).json({
+      message: 'School added successfully',
+      school: {
+        id: newSchool.id,
+        username: newSchool.username,
+        school: newSchool.school,
+        location: newSchool.location,
+        isActive: newSchool.isActive
+      }
+    });
+    
+  } catch (err) {
+    console.error('Error adding school:', err);
+    res.status(500).json({ error: 'Failed to add school', details: err.message });
+  }
+});
+
+// PUT /schools/:id - update school (superadmin only)
+router.put('/schools/:id', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
+  
+  try {
+    const { username, password, school, location, isActive } = req.body;
+    
+    const schoolUser = await User.findOne({
+      where: { 
+        id: req.params.id,
+        role: 'admin'
+      }
+    });
+    
+    if (!schoolUser) {
+      return res.status(404).json({ error: 'School not found' });
+    }
+    
+    // Check if username is being changed and if it already exists
+    if (username && username !== schoolUser.username) {
+      const existingUser = await User.findOne({ where: { username } });
+      if (existingUser) {
+        return res.status(400).json({ error: 'Username already exists' });
+      }
+    }
+    
+    // Check if school name is being changed and if it already exists
+    if (school && school !== schoolUser.school) {
+      const existingSchool = await User.findOne({ where: { school } });
+      if (existingSchool) {
+        return res.status(400).json({ error: 'School name already exists' });
+      }
+    }
+    
+    // Update fields
+    const updateData = {};
+    if (username) updateData.username = username;
+    if (password) updateData.password = password;
+    if (school) updateData.school = school;
+    if (location !== undefined) updateData.location = location;
+    if (isActive !== undefined) updateData.isActive = isActive;
+    
+    await schoolUser.update(updateData);
+    
+    res.json({
+      message: 'School updated successfully',
+      school: {
+        id: schoolUser.id,
+        username: schoolUser.username,
+        school: schoolUser.school,
+        location: schoolUser.location,
+        isActive: schoolUser.isActive
+      }
+    });
+    
+  } catch (err) {
+    console.error('Error updating school:', err);
+    res.status(500).json({ error: 'Failed to update school', details: err.message });
+  }
+});
+
+// DELETE /schools/:id - delete school (superadmin only)
+router.delete('/schools/:id', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
+  
+  try {
+    const schoolUser = await User.findOne({
+      where: { 
+        id: req.params.id,
+        role: 'admin'
+      }
+    });
+    
+    if (!schoolUser) {
+      return res.status(404).json({ error: 'School not found' });
+    }
+    
+    // Check if school has any scan history
+    const { ScanHistory } = require('../models');
+    const scanCount = await ScanHistory.count({
+      where: { school: schoolUser.school }
+    });
+    
+    if (scanCount > 0) {
+      return res.status(400).json({ 
+        error: `Cannot delete school. It has ${scanCount} scan history entries. Consider deactivating instead.` 
+      });
+    }
+    
+    await schoolUser.destroy();
+    
+    res.json({
+      message: 'School deleted successfully'
+    });
+    
+  } catch (err) {
+    console.error('Error deleting school:', err);
+    res.status(500).json({ error: 'Failed to delete school', details: err.message });
   }
 });
 

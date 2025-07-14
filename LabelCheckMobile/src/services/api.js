@@ -62,6 +62,27 @@ export const authAPI = {
     const response = await api.get('/auth/schools');
     return response.data;
   },
+  
+  // School management for superadmin
+  getSchoolDetails: async (schoolId) => {
+    const response = await api.get(`/auth/schools/${schoolId}`);
+    return response.data;
+  },
+  
+  addSchool: async (schoolData) => {
+    const response = await api.post('/auth/schools/add', schoolData);
+    return response.data;
+  },
+  
+  updateSchool: async (schoolId, schoolData) => {
+    const response = await api.put(`/auth/schools/${schoolId}`, schoolData);
+    return response.data;
+  },
+  
+  deleteSchool: async (schoolId) => {
+    const response = await api.delete(`/auth/schools/${schoolId}`);
+    return response.data;
+  },
   getMapSchools: async () => {
     const response = await api.get('/auth/map/schools');
     return response.data;
@@ -127,6 +148,14 @@ export const scanAPI = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+    });
+    return response.data;
+  },
+  
+  validateLocation: async (latitude, longitude) => {
+    const response = await api.post('/reports/validate-location', {
+      latitude,
+      longitude
     });
     return response.data;
   },

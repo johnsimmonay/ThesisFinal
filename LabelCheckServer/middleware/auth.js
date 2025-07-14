@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+const JWT_SECRET = process.env.JWT_SECRET || 'cae08622797c675162e2ff20125d3e3a';
 
 const authenticateToken = async (req, res, next) => {
   const authHeader = req.headers['authorization'];

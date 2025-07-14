@@ -10,10 +10,15 @@ import {
   ScrollView 
 } from 'react-native';
 import { authAPI } from '../services/api';
+import SchoolManagementModal from '../components/SchoolManagementModal';
 
 interface SchoolData {
+  id: number;
+  username: string;
   school: string;
   location: string;
+  isActive: boolean;
+  createdAt: string;
   scanCount: number;
   lastScanDate: string | null;
   complianceStats: {
@@ -35,6 +40,9 @@ const SchoolsScreen: React.FC = () => {
   const [schools, setSchools] = useState<SchoolData[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
+  const [showManagementModal, setShowManagementModal] = useState(false);
+  const [managementMode, setManagementMode] = useState<'add' | 'edit'>('add');
+  const [selectedSchoolForEdit, setSelectedSchoolForEdit] = useState<SchoolData | null>(null);
 
   useEffect(() => {
     fetchSchoolsWithHistory();
@@ -71,8 +79,12 @@ const SchoolsScreen: React.FC = () => {
             });
 
             return {
+              id: school.id,
+              username: school.username,
               school: school.school,
               location: school.location || 'No location',
+              isActive: school.isActive,
+              createdAt: school.createdAt,
               scanCount: history.length,
               lastScanDate: history.length > 0 ? history[0].timestamp : null,
               complianceStats,
@@ -81,8 +93,12 @@ const SchoolsScreen: React.FC = () => {
           } catch (error) {
             console.error(`Error fetching history for ${school.school}:`, error);
             return {
+              id: school.id,
+              username: school.username,
               school: school.school,
               location: school.location || 'No location',
+              isActive: school.isActive,
+              createdAt: school.createdAt,
               scanCount: 0,
               lastScanDate: null,
               complianceStats: { green: 0, yellow: 0, red: 0, noData: 0 },
@@ -100,6 +116,22 @@ const SchoolsScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleAddSchool = () => {
+    setManagementMode('add');
+    setSelectedSchoolForEdit(null);
+    setShowManagementModal(true);
+  };
+
+  const handleEditSchool = (school: SchoolData) => {
+    setManagementMode('edit');
+    setSelectedSchoolForEdit(school);
+    setShowManagementModal(true);
+  };
+
+  const handleManagementSuccess = () => {
+    fetchSchoolsWithHistory();
   };
 
   const getComplianceColor = (category: string) => {
@@ -137,12 +169,26 @@ const SchoolsScreen: React.FC = () => {
         <View style={styles.schoolInfo}>
           <Text style={styles.schoolName}>{item.school}</Text>
           <Text style={styles.schoolLocation}>{item.location}</Text>
+          <View style={styles.schoolMeta}>
+            <Text style={styles.username}>Username: {item.username}</Text>
+            <Text style={[styles.status, { color: item.isActive ? '#4CAF50' : '#F44336' }]}>
+              {item.isActive ? '● Active' : '○ Inactive'}
+            </Text>
+          </View>
         </View>
+        <View style={styles.schoolActions}>
+          <TouchableOpacity 
+            style={styles.editButton} 
+            onPress={() => handleEditSchool(item)}
+          >
+            <Text style={styles.editButtonText}>✏️</Text>
+          </TouchableOpacity>
         <View style={styles.schoolStats}>
           <Text style={styles.scanCount}>{item.scanCount} scans</Text>
           {item.lastScanDate && (
             <Text style={styles.lastScan}>Last: {formatDate(item.lastScanDate)}</Text>
           )}
+          </View>
         </View>
       </View>
 
@@ -235,15 +281,23 @@ const SchoolsScreen: React.FC = () => {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Schools Overview</Text>
+        <View style={styles.headerButtons}>
+          <TouchableOpacity style={styles.addButton} onPress={handleAddSchool}>
+            <Text style={styles.addButtonText}>➕ Add School</Text>
+          </TouchableOpacity>
         <TouchableOpacity style={styles.refreshButton} onPress={fetchSchoolsWithHistory}>
           <Text style={styles.refreshButtonText}>🔄</Text>
         </TouchableOpacity>
+        </View>
       </View>
       
       {schools.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyTitle}>No Schools Found</Text>
           <Text style={styles.emptyText}>No schools are currently registered in the system.</Text>
+          <TouchableOpacity style={styles.addFirstSchoolButton} onPress={handleAddSchool}>
+            <Text style={styles.addFirstSchoolButtonText}>➕ Add First School</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList
@@ -254,6 +308,15 @@ const SchoolsScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* School Management Modal */}
+      <SchoolManagementModal
+        visible={showManagementModal}
+        onClose={() => setShowManagementModal(false)}
+        mode={managementMode}
+        school={selectedSchoolForEdit}
+        onSuccess={handleManagementSuccess}
+      />
     </View>
   );
 };
@@ -271,6 +334,34 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#e0e0e0',
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  addButton: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    marginRight: 8,
+  },
+  addButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  addFirstSchoolButton: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 16,
+  },
+  addFirstSchoolButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   title: {
     fontSize: 24,
@@ -328,6 +419,28 @@ const styles = StyleSheet.create({
   },
   schoolInfo: {
     flex: 1,
+  },
+  schoolMeta: {
+    marginTop: 4,
+  },
+  username: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 2,
+  },
+  status: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  schoolActions: {
+    alignItems: 'flex-end',
+  },
+  editButton: {
+    padding: 8,
+    marginBottom: 8,
+  },
+  editButtonText: {
+    fontSize: 16,
   },
   schoolName: {
     fontSize: 18,

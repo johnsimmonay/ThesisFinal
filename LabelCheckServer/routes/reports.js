@@ -40,15 +40,26 @@ const upload = multer({
   }
 });
 
-// Rate limiting for spam prevention
+// Enhanced rate limiting for spam prevention
 const reportLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 3, // limit each IP to 3 reports per 15 minutes
+  max: (req) => {
+    // Different limits based on user type
+    const userRole = req.body.userRole || 'anonymous';
+    if (userRole === 'anonymous') return 2; // Guest users: 2 reports per 15 minutes
+    if (userRole === 'admin') return 5; // School admins: 5 reports per 15 minutes
+    if (userRole === 'superadmin') return 10; // Superadmins: 10 reports per 15 minutes
+    return 3; // Default: 3 reports per 15 minutes
+  },
   message: {
     error: 'Too many reports submitted. Please wait 15 minutes before submitting another report.'
   },
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    // Use phone number as key for better tracking
+    return req.body.phoneNumber || req.ip;
+  },
 });
 
 // Get all schools for search
@@ -104,7 +115,7 @@ router.post('/submit', reportLimiter, upload.single('image'), async (req, res) =
       phoneNumber,
       productName,
       scanResult,
-      captchaToken
+      userRole
     } = req.body;
 
     // Basic validation
@@ -148,6 +159,25 @@ router.post('/submit', reportLimiter, upload.single('image'), async (req, res) =
     if (!schoolExists) {
       return res.status(400).json({
         error: 'Selected school not found in our database'
+      });
+    }
+
+    // Check for duplicate reports (same phone, same school, same product within 24 hours)
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const duplicateReport = await Report.findOne({
+      where: {
+        phoneNumber: phoneNumber,
+        schoolName: schoolName,
+        productName: productName,
+        createdAt: {
+          [require('sequelize').Op.gte]: twentyFourHoursAgo
+        }
+      }
+    });
+
+    if (duplicateReport) {
+      return res.status(400).json({
+        error: 'A similar report for this product at this school has already been submitted within the last 24 hours. Please check if your report has already been processed.'
       });
     }
 
@@ -267,6 +297,81 @@ router.patch('/:id/status', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Error updating report status:', error);
     res.status(500).json({ error: 'Failed to update report status' });
+  }
+});
+
+// Validate location for guest users
+router.post('/validate-location', async (req, res) => {
+  try {
+    const { latitude, longitude } = req.body;
+    
+    if (!latitude || !longitude) {
+      return res.status(400).json({
+        error: 'Location coordinates are required'
+      });
+    }
+
+    // Get all schools
+    const schools = await User.findAll({
+      where: { role: 'admin' },
+      attributes: ['school', 'location'],
+    });
+
+    // Find nearest school within 500 meters
+    const MAX_DISTANCE_METERS = 500;
+    let nearestSchool = null;
+    let minDistance = Infinity;
+
+    for (const school of schools) {
+      if (school.location) {
+        try {
+          const [schoolLat, schoolLng] = school.location.split(',').map(coord => parseFloat(coord.trim()));
+          if (!isNaN(schoolLat) && !isNaN(schoolLng)) {
+            // Calculate distance using Haversine formula
+            const R = 6371e3; // Earth's radius in meters
+            const φ1 = (latitude * Math.PI) / 180;
+            const φ2 = (schoolLat * Math.PI) / 180;
+            const Δφ = ((schoolLat - latitude) * Math.PI) / 180;
+            const Δλ = ((schoolLng - longitude) * Math.PI) / 180;
+
+            const a =
+              Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+              Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+            const distance = R * c; // Distance in meters
+
+            if (distance <= MAX_DISTANCE_METERS && distance < minDistance) {
+              minDistance = distance;
+              nearestSchool = school;
+            }
+          }
+        } catch (error) {
+          console.error(`Error parsing location for school ${school.school}:`, error);
+        }
+      }
+    }
+
+    if (!nearestSchool) {
+      return res.status(400).json({
+        error: `No registered schools found within ${MAX_DISTANCE_METERS} meters of your location. Please ensure you are at a school canteen to submit reports.`
+      });
+    }
+
+    res.json({
+      isValid: true,
+      nearestSchool: {
+        school: nearestSchool.school,
+        location: nearestSchool.location
+      },
+      distance: Math.round(minDistance)
+    });
+
+  } catch (error) {
+    console.error('Location validation error:', error);
+    res.status(500).json({
+      error: 'Failed to validate location'
+    });
   }
 });
 
