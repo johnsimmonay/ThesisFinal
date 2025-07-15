@@ -2,7 +2,6 @@
 node_modules/
 
 # React Native build outputs
-android/
 ios/
 
 # Environment files
