@@ -3,12 +3,12 @@ require('dotenv').config();
 
 const sequelize = new Sequelize({
   dialect: 'postgres',
-  host: 'localhost',
-  port: 5432,
-  username: 'lc_user',
-  password: 'lc_pass',
-  database: 'labelcheck',
-  logging: false, // Set to console.log to see SQL queries
+  host: process.env.DB_HOST || 'localhost',
+  port: process.env.DB_PORT || 5432,
+  username: process.env.DB_USER || 'lc_user',
+  password: process.env.DB_PASS || 'lc_pass',
+  database: process.env.DB_NAME || 'labelcheck',
+  logging: process.env.NODE_ENV === 'development' ? console.log : false,
   pool: {
     max: 5,
     min: 0,

@@ -19,9 +19,26 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Initialize Google Cloud Vision client
-const gcvClient = new vision.ImageAnnotatorClient({
-  keyFilename: path.join(__dirname, 'gcv_key.json'),
-});
+let gcvClient;
+
+if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
+  // Use environment variable (recommended for production)
+  const credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
+  gcvClient = new vision.ImageAnnotatorClient({
+    credentials: credentials,
+    projectId: credentials.project_id
+  });
+} else if (process.env.GCV_KEY_FILE) {
+  // Use file path from environment variable
+  gcvClient = new vision.ImageAnnotatorClient({
+    keyFilename: process.env.GCV_KEY_FILE,
+  });
+} else {
+  // Fallback to default file location
+  gcvClient = new vision.ImageAnnotatorClient({
+    keyFilename: path.join(__dirname, 'gcv_key.json'),
+  });
+}
 
 app.use(cors());
 app.use(express.json());
