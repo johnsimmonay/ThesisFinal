@@ -1,39 +1,41 @@
-# Node modules
+# Dependencies
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# React Native build outputs
-ios/
-
-# Environment files
+# Environment variables
 .env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
-# API Keys and sensitive files
-LabelCheckServer/gcv_key.json
-LabelCheckServer/*.key
-LabelCheckServer/*.pem
-
-# Large data files
-LabelCheckServer/eng.traineddata
-LabelCheckServer/images/
-LabelCheckServer/processed/
+# Google Cloud credentials and API keys
+gcv_key.json
+*.key
+*.pem
+service-account*.json
+google-credentials*.json
 
 # Logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
 # Runtime data
-pids
+pids/
 *.pid
 *.seed
 *.pid.lock
 
 # Coverage directory used by tools like istanbul
 coverage/
+.nyc_output/
 
 # Dependency directories
-node_modules/
 jspm_packages/
 
 # Optional npm cache directory
@@ -48,9 +50,64 @@ jspm_packages/
 # Yarn Integrity file
 .yarn-integrity
 
-# dotenv environment variables file
-.env
-.env.test
-.env.production
+# parcel-bundler cache
+.cache/
+.parcel-cache/
 
+# next.js build output
+.next/
+
+# nuxt.js build output
+.nuxt/
+
+# vuepress build output
+.vuepress/dist/
+
+# Serverless directories
+.serverless/
+
+# FuseBox cache
+.fusebox/
+
+# DynamoDB Local files
+.dynamodb/
+
+# TernJS port file
+.tern-port
+
+# Stores VSCode versions used for testing VSCode extensions
+.vscode-test
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Uploads directory (if you want to ignore uploaded files)
+uploads/
+
+# Database files
+*.sqlite
+*.db
+
+# React Native specific
+ios/
+android/
+
+# Archive folder
 archive/
+
+# Large data files
+eng.traineddata
+images/
+processed/
