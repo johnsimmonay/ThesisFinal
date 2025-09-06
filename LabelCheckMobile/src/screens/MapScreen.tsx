@@ -183,7 +183,6 @@ const MapScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <MapView
-        key={schools.length}
         style={styles.map}
         initialRegion={defaultRegion}
         showsUserLocation={true}
@@ -191,7 +190,7 @@ const MapScreen: React.FC = () => {
       >
         {schoolsWithCoordinates.map((school, index) => (
           <Marker
-            key={index}
+            key={`${school.school}-${school.lastScanDate ?? index}`}
             coordinate={school.coordinates!}
             title={school.school}
             description={`Compliance: ${getComplianceText(school.compliance)}`}
