@@ -21,23 +21,32 @@ const PORT = process.env.PORT || 3000;
 // Initialize Google Cloud Vision client
 let gcvClient;
 
-if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
-  // Use environment variable (recommended for production)
-  const credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
-  gcvClient = new vision.ImageAnnotatorClient({
-    credentials: credentials,
-    projectId: credentials.project_id
-  });
-} else if (process.env.GCV_KEY_FILE) {
-  // Use file path from environment variable
-  gcvClient = new vision.ImageAnnotatorClient({
-    keyFilename: process.env.GCV_KEY_FILE,
-  });
-} else {
-  // Fallback to default file location
-  gcvClient = new vision.ImageAnnotatorClient({
-    keyFilename: path.join(__dirname, 'gcv_key.json'),
-  });
+try {
+  if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
+    // Use environment variable (recommended for production)
+    const credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
+    gcvClient = new vision.ImageAnnotatorClient({
+      credentials: credentials,
+      projectId: credentials.project_id
+    });
+    console.log('Google Cloud Vision client initialized with environment credentials');
+  } else if (process.env.GCV_KEY_FILE) {
+    // Use file path from environment variable
+    gcvClient = new vision.ImageAnnotatorClient({
+      keyFilename: process.env.GCV_KEY_FILE,
+    });
+    console.log('Google Cloud Vision client initialized with file path');
+  } else {
+    // Fallback to default file location
+    gcvClient = new vision.ImageAnnotatorClient({
+      keyFilename: path.join(__dirname, 'gcv_key.json'),
+    });
+    console.log('Google Cloud Vision client initialized with default file');
+  }
+} catch (error) {
+  console.error('Failed to initialize Google Cloud Vision client:', error.message);
+  console.error('Please check your GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable');
+  process.exit(1);
 }
 
 app.use(cors());
