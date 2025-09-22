@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
+import theme from '../styles/theme';
 
 const { width } = Dimensions.get('window');
 
@@ -26,6 +27,10 @@ const HomeScreen: React.FC = () => {
 
   const navigateToHistory = () => {
     navigation.navigate('History' as never);
+  };
+
+  const navigateToReports = () => {
+    navigation.navigate('Reports' as never);
   };
 
   const navigateToMap = () => {
@@ -85,13 +90,23 @@ const HomeScreen: React.FC = () => {
           <Text style={styles.actionDescription}>Analyze nutrition facts</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionCard} onPress={navigateToHistory}>
-          <View style={styles.actionIcon}>
-            <Text style={styles.actionIconText}>📜</Text>
-          </View>
-          <Text style={styles.actionTitle}>History</Text>
-          <Text style={styles.actionDescription}>View past scans</Text>
-        </TouchableOpacity>
+        {user?.role === 'superadmin' ? (
+          <TouchableOpacity style={styles.actionCard} onPress={navigateToReports}>
+            <View style={styles.actionIcon}>
+              <Text style={styles.actionIconText}>📋</Text>
+            </View>
+            <Text style={styles.actionTitle}>Reports</Text>
+            <Text style={styles.actionDescription}>Guest reports</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.actionCard} onPress={navigateToHistory}>
+            <View style={styles.actionIcon}>
+              <Text style={styles.actionIconText}>📜</Text>
+            </View>
+            <Text style={styles.actionTitle}>History</Text>
+            <Text style={styles.actionDescription}>View past scans</Text>
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity style={styles.actionCard} onPress={navigateToMap}>
           <View style={styles.actionIcon}>
@@ -116,7 +131,7 @@ const HomeScreen: React.FC = () => {
 
   const renderLearnSection = () => (
     <View style={styles.learnCard}>
-      <Text style={styles.sectionTitle}>Learn & Guidelines</Text>
+      <Text style={[styles.sectionTitle, { marginLeft: theme.spacing[4], marginTop: theme.spacing[2] }]}>Learn & Guidelines</Text>
       
       {/* Tab Navigation */}
       <View style={styles.tabContainer}>
@@ -304,7 +319,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingTop: 60,
+    paddingTop: 10,
     paddingBottom: 24,
     backgroundColor: '#ffffff',
   },
@@ -343,6 +358,7 @@ const styles = StyleSheet.create({
   welcomeCard: {
     backgroundColor: '#ffffff',
     marginHorizontal: 24,
+    marginTop: 16,
     marginBottom: 24,
     padding: 20,
     borderRadius: 16,

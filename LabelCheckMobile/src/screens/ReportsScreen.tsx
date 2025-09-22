@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[16],
+    paddingTop: theme.spacing[1],
     paddingBottom: theme.spacing[6],
     backgroundColor: theme.colors.white,
   },

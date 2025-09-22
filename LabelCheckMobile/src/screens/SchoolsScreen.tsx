@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { authAPI } from '../services/api';
 import SchoolManagementModal from '../components/SchoolManagementModal';
+import theme from '../styles/theme';
 
 interface SchoolData {
   id: number;
@@ -283,7 +284,7 @@ const SchoolsScreen: React.FC = () => {
         <Text style={styles.title}>Schools Overview</Text>
         <View style={styles.headerButtons}>
           <TouchableOpacity style={styles.addButton} onPress={handleAddSchool}>
-            <Text style={styles.addButtonText}>➕ Add School</Text>
+            <Text style={styles.addButtonText}>➕</Text>
           </TouchableOpacity>
         <TouchableOpacity style={styles.refreshButton} onPress={fetchSchoolsWithHistory}>
           <Text style={styles.refreshButtonText}>🔄</Text>
@@ -333,6 +334,7 @@ const styles = StyleSheet.create({
     padding: 16,
     backgroundColor: '#fff',
     borderBottomWidth: 1,
+    paddingTop: theme.spacing[1],
     borderBottomColor: '#e0e0e0',
   },
   headerButtons: {
@@ -340,7 +342,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addButton: {
-    backgroundColor: '#007AFF',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6,

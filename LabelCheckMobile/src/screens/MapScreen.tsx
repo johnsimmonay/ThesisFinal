@@ -28,10 +28,10 @@ const MapScreen: React.FC = () => {
 
   // Default region (centered on Philippines)
   const defaultRegion = {
-    latitude: 14.5995,
-    longitude: 120.9842,
-    latitudeDelta: 0.5,
-    longitudeDelta: 0.5,
+    latitude: 14.0648,
+    longitude: 121.3254,
+    latitudeDelta: 0.13,
+    longitudeDelta: 0.13,
   };
 
   // Force reload data when screen is focused

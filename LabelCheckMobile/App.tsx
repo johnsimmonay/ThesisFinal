@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, View, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, View, StyleSheet, Text, StatusBar } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
@@ -42,7 +42,7 @@ const AppNavigator: React.FC = () => {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1 }} edges={['bottom', 'left', 'right']}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
       <NavigationContainer>
       <Tab.Navigator
         screenOptions={({ route }) => ({
@@ -128,6 +128,13 @@ const AppNavigator: React.FC = () => {
 
 const App: React.FC = () => (
   <AuthProvider>
+    <StatusBar 
+      barStyle="dark-content" 
+      backgroundColor="#1a1a1a" 
+      translucent={false}
+      animated={true}
+      hidden={false}
+    />
     <AppNavigator />
   </AuthProvider>
 );
