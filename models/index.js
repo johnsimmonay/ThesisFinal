@@ -9,12 +9,21 @@ const initializeDatabase = async () => {
     await sequelize.authenticate();
     console.log('Database connection established successfully.');
     
-    // Sync all models with database
-    await sequelize.sync({ alter: true });
+    // Sync models. Avoid destructive/implicit schema changes in production.
+    // In production, rely on migrations or a one-time manual sync without `alter`/`force`.
+    if (process.env.NODE_ENV === 'production') {
+      await sequelize.sync();
+    } else {
+      await sequelize.sync({ alter: true });
+    }
     console.log('Database models synchronized.');
     
-    // Create default users if they don't exist
-    await createDefaultUsers();
+    // Create default users only in development by default.
+    // In production, enable explicitly via SEED_DEFAULT_USERS=true.
+    const shouldSeedDefaults = process.env.NODE_ENV !== 'production' || process.env.SEED_DEFAULT_USERS === 'true';
+    if (shouldSeedDefaults) {
+      await createDefaultUsers();
+    }
     
     console.log('Database initialization completed successfully.');
   } catch (error) {

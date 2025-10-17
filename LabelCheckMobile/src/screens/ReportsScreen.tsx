@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { theme, getComplianceColor, getComplianceEmoji } from '../styles/theme';
-import { scanAPI } from '../services/api';
+import { scanAPI, API_BASE_URL } from '../services/api';
 
 const { width } = Dimensions.get('window');
 
@@ -328,7 +328,7 @@ const ReportsScreen: React.FC = () => {
                   <View style={styles.detailSection}>
                     <Text style={styles.sectionTitle}>Product Image</Text>
                     <Image
-                      source={{ uri: `http://192.168.1.2:3000/reports/image/${selectedReport.imageUrl}` }}
+                      source={{ uri: `${API_BASE_URL}/reports/image/${selectedReport.imageUrl}` }}
                       style={styles.productImage}
                       resizeMode="contain"
                     />

@@ -111,3 +111,6 @@ archive/
 eng.traineddata
 images/
 processed/
+
+EVALUATION/
+backup/
