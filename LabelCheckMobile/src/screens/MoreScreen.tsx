@@ -7,6 +7,7 @@ import {
   ScrollView,
   Alert,
   Image,
+  Modal,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,6 +18,7 @@ const MoreScreen: React.FC = () => {
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const navigation = useNavigation();
+  const [showSettings, setShowSettings] = React.useState(false);
 
   const handleLogout = () => {
     Alert.alert(
@@ -30,15 +32,14 @@ const MoreScreen: React.FC = () => {
   };
 
   const navigateToSettings = () => {
-    // TODO: Navigate to settings screen
-    console.log('Navigate to settings');
+    setShowSettings(true);
   };
 
   const showHowItWorks = () => {
     Alert.alert(
-      'How it works',
-      '1. Take a photo of a food label\n2. Our AI analyzes the nutrition facts\n3. Get instant compliance results\n4. View detailed breakdown by nutrient',
-      [{ text: 'Got it!', style: 'default' }]
+      t('howItWorks'),
+      t('howItWorksSteps'),
+      [{ text: t('gotIt'), style: 'default' }]
     );
   };
 
@@ -88,8 +89,8 @@ const MoreScreen: React.FC = () => {
             <Text style={styles.actionIconText}>❓</Text>
           </View>
           <View style={styles.actionContent}>
-            <Text style={styles.actionTitle}>How it works</Text>
-            <Text style={styles.actionDescription}>Learn how to use the app</Text>
+          <Text style={styles.actionTitle}>{t('howItWorks')}</Text>
+          <Text style={styles.actionDescription}>{t('learnHowToUse')}</Text>
           </View>
           <Text style={styles.actionArrow}>›</Text>
         </TouchableOpacity>
@@ -99,35 +100,53 @@ const MoreScreen: React.FC = () => {
             <Text style={styles.actionIconText}>⚙️</Text>
           </View>
           <View style={styles.actionContent}>
-            <Text style={styles.actionTitle}>Settings</Text>
-            <Text style={styles.actionDescription}>App preferences and options</Text>
+          <Text style={styles.actionTitle}>Settings</Text>
+          <Text style={styles.actionDescription}>{t('appPreferences')}</Text>
           </View>
           <Text style={styles.actionArrow}>›</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Language */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{t('language')}</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity
-            style={[styles.langPill, lang === 'en' && styles.langPillActive]}
-            onPress={() => setLang('en')}
-          >
-            <Text style={[styles.langPillText, lang === 'en' && styles.langPillTextActive]}>
-              {t('english')}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.langPill, lang === 'tl' && styles.langPillActive]}
-            onPress={() => setLang('tl')}
-          >
-            <Text style={[styles.langPillText, lang === 'tl' && styles.langPillTextActive]}>
-              {t('tagalog')}
-            </Text>
-          </TouchableOpacity>
+      {/* Settings Modal */}
+      <Modal
+        visible={showSettings}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowSettings(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Settings</Text>
+              <TouchableOpacity style={styles.modalClose} onPress={() => setShowSettings(false)}>
+                <Text style={styles.modalCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalSection}>
+              <Text style={styles.sectionTitle}>{t('language')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  style={[styles.langPill, lang === 'en' && styles.langPillActive]}
+                  onPress={() => setLang('en')}
+                >
+                  <Text style={[styles.langPillText, lang === 'en' && styles.langPillTextActive]}>
+                    {t('english')}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.langPill, lang === 'tl' && styles.langPillActive]}
+                  onPress={() => setLang('tl')}
+                >
+                  <Text style={[styles.langPillText, lang === 'tl' && styles.langPillTextActive]}>
+                    {t('tagalog')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
         </View>
-      </View>
+      </Modal>
 
       {/* Account Actions */}
       <View style={styles.section}>
@@ -139,7 +158,7 @@ const MoreScreen: React.FC = () => {
           </View>
           <View style={styles.actionContent}>
             <Text style={styles.actionTitle}>Logout</Text>
-            <Text style={styles.actionDescription}>Sign out of your account</Text>
+            <Text style={styles.actionDescription}>{t('signOutDescription')}</Text>
           </View>
           <Text style={styles.actionArrow}>›</Text>
         </TouchableOpacity>
@@ -152,8 +171,7 @@ const MoreScreen: React.FC = () => {
         </View>
         <Text style={styles.appTitle}>LabelCheck</Text>
         <Text style={styles.appDescription}>
-          Smart food label compliance scanner designed to help schools and administrators 
-          ensure that food products meet DepEd nutritional guidelines.
+          {t('appTagline')}
         </Text>
         <View style={styles.appMeta}>
           <Text style={styles.appVersion}>Version 1.0.0</Text>
@@ -164,7 +182,7 @@ const MoreScreen: React.FC = () => {
       {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          Made with ❤️ for better food safety
+          {t('madeWithLove')}
         </Text>
       </View>
     </ScrollView>
@@ -346,6 +364,47 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sm,
     color: theme.colors.textTertiary,
     textAlign: 'center',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    width: '90%',
+    ...theme.shadows.base,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing[5],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderLight,
+  },
+  modalTitle: {
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.bold,
+    color: theme.colors.textPrimary,
+  },
+  modalClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.gray100,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalCloseText: {
+    fontSize: theme.typography.lg,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.bold,
+  },
+  modalSection: {
+    padding: theme.spacing[5],
   },
   langPill: {
     paddingHorizontal: theme.spacing[4],

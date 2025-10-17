@@ -10,6 +10,7 @@ import {
   Alert 
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, storage } from '../services/api';
 import { useIsFocused } from '@react-navigation/native';
 import { theme, getComplianceColor, getComplianceEmoji } from '../styles/theme';
@@ -31,6 +32,7 @@ const HistoryScreen: React.FC = () => {
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const isFocused = useIsFocused();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -102,8 +104,8 @@ const HistoryScreen: React.FC = () => {
     if (selectedItems.size === 0) return;
 
     Alert.alert(
-      'Delete Selected Items',
-      `Are you sure you want to delete ${selectedItems.size} item${selectedItems.size > 1 ? 's' : ''}? This action cannot be undone.`,
+      t('deleteSelectedItems'),
+      t('deleteConfirm', { count: selectedItems.size, plural: selectedItems.size > 1 ? 's' : '' }),
       [
         { text: 'Cancel', style: 'cancel' },
         { 
@@ -134,10 +136,10 @@ const HistoryScreen: React.FC = () => {
               setIsSelectionMode(false);
               setSelectedItems(new Set());
               
-              Alert.alert('Success', 'Selected items have been deleted.');
+              Alert.alert('Success', t('deletedSuccess'));
             } catch (error) {
               console.error('Error deleting items:', error);
-              Alert.alert('Error', 'Failed to delete selected items. Please try again.');
+              Alert.alert(t('deleteError'), t('deleteFailed'));
             } finally {
               setDeleting(false);
             }
@@ -305,9 +307,9 @@ const HistoryScreen: React.FC = () => {
       {history.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyIcon}>📜</Text>
-          <Text style={styles.emptyTitle}>No Scan History</Text>
+          <Text style={styles.emptyTitle}>{t('noScanHistory')}</Text>
           <Text style={styles.emptySubtitle}>
-            Your scan history will appear here once you start scanning food labels.
+            {t('historyEmpty')}
           </Text>
         </View>
       ) : (

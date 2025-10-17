@@ -12,6 +12,7 @@ import MapView, { Marker, Callout, MarkerAnimated } from 'react-native-maps';
 import { authAPI } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useFocusEffect } from '@react-navigation/native';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface SchoolData {
   school: string;
@@ -21,11 +22,6 @@ interface SchoolData {
 }
 
 const MapScreen: React.FC = () => {
-  const [schools, setSchools] = useState<SchoolData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedSchool, setSelectedSchool] = useState<SchoolData | null>(null);
-  const { user } = useAuth();
-
   // Default region (centered on Philippines)
   const defaultRegion = {
     latitude: 14.0648,
@@ -33,6 +29,13 @@ const MapScreen: React.FC = () => {
     latitudeDelta: 0.13,
     longitudeDelta: 0.13,
   };
+
+  const [schools, setSchools] = useState<SchoolData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedSchool, setSelectedSchool] = useState<SchoolData | null>(null);
+  const { user } = useAuth();
+  const { t } = useLanguage();
+  const [mapRegion, setMapRegion] = useState(defaultRegion);
 
   // Force reload data when screen is focused
   useFocusEffect(
@@ -56,9 +59,16 @@ const MapScreen: React.FC = () => {
         const data = await authAPI.getMapSchools();
         console.log('API data loaded:', data.length, 'schools');
         setSchools(data);
+        // If no schools with coordinates, fallback to sample below
+        const withCoords = (data || []).filter((s: any) => s.coordinates);
+        if (!withCoords.length) {
+          throw new Error('No schools with coordinates from API');
+        }
+        // Center to default region on successful load
+        setMapRegion(defaultRegion);
         return;
       } catch (apiError) {
-        console.log('API not available, using sample data');
+        console.log('API not available or returned no coords, using sample data');
       }
 
       // Fallback to sample data if API fails
@@ -97,6 +107,7 @@ const MapScreen: React.FC = () => {
 
       console.log('Sample data loaded:', sampleSchools.length, 'schools');
       setSchools(sampleSchools);
+      setMapRegion(defaultRegion);
     } catch (error: any) {
       console.error('Error loading map data:', error);
       Alert.alert(
@@ -136,7 +147,7 @@ const MapScreen: React.FC = () => {
   };
 
   const formatDate = (dateString: string | null) => {
-    if (!dateString) return 'No scans yet';
+    if (!dateString) return t('noScansYet');
     const date = new Date(dateString);
     return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
@@ -184,7 +195,7 @@ const MapScreen: React.FC = () => {
     <View style={styles.container}>
       <MapView
         style={styles.map}
-        initialRegion={defaultRegion}
+        region={mapRegion}
         showsUserLocation={true}
         showsMyLocationButton={true}
       >

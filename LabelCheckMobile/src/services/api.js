@@ -175,6 +175,10 @@ export const scanAPI = {
     const response = await api.patch(`/reports/${reportId}/status`, { status, adminNotes: notes });
     return response.data;
   },
+  deleteReport: async (reportId) => {
+    const response = await api.delete(`/reports/${reportId}`);
+    return response.data;
+  },
 };
 
 // Storage helpers

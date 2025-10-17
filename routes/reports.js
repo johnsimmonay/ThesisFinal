@@ -300,6 +300,37 @@ router.patch('/:id/status', authenticateToken, async (req, res) => {
   }
 });
 
+// Delete a report (superadmin only)
+router.delete('/:id', authenticateToken, async (req, res) => {
+  try {
+    if (!req.user || req.user.role !== 'superadmin') {
+      return res.status(403).json({ error: 'Access denied. Superadmin only.' });
+    }
+
+    const { id } = req.params;
+    const report = await Report.findByPk(id);
+    if (!report) {
+      return res.status(404).json({ error: 'Report not found' });
+    }
+
+    // Try to remove associated image file
+    try {
+      const imagePath = path.join(__dirname, '../uploads/reports', report.imageUrl);
+      if (fs.existsSync(imagePath)) {
+        fs.unlinkSync(imagePath);
+      }
+    } catch (e) {
+      console.warn('Failed to delete report image file:', e.message);
+    }
+
+    await report.destroy();
+    res.json({ success: true, message: 'Report deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting report:', error);
+    res.status(500).json({ error: 'Failed to delete report' });
+  }
+});
+
 // Validate location for guest users
 router.post('/validate-location', async (req, res) => {
   try {

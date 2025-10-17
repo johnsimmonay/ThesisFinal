@@ -122,3 +122,6 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// Copy vector icon fonts into the app on build (required for react-native-vector-icons)
+apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"

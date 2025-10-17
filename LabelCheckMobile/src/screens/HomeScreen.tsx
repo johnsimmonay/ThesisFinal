@@ -11,6 +11,7 @@ import {
   Linking,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
 import theme from '../styles/theme';
 
@@ -20,6 +21,7 @@ const HomeScreen: React.FC = () => {
   const { user, logout } = useAuth();
   const navigation = useNavigation();
   const [activeTab, setActiveTab] = useState('deped');
+  const { t } = useLanguage();
 
   const navigateToScan = () => {
     navigation.navigate('Scan' as never);
@@ -47,10 +49,7 @@ const HomeScreen: React.FC = () => {
       await Linking.openURL(url);
     } catch (error) {
       console.error('Error opening URL:', error);
-      Alert.alert(
-        'Error', 
-        'Cannot open the document. Please check your internet connection and try again.'
-      );
+      Alert.alert('Error', t('errorOpenDoc'));
     }
   };
 
@@ -69,17 +68,17 @@ const HomeScreen: React.FC = () => {
 
   const getWelcomeMessage = () => {
     if (user?.role === 'superadmin') {
-      return 'Welcome! You have full system access to manage all schools.';
+      return t('fullAccessMsg');
     } else if (user?.role === 'admin') {
-      return `Welcome to ${user.school}! You can scan packaged foods and view history for your school.`;
+      return t('adminAccessMsg', { school: user.school || '' });
     } else {
-      return 'Welcome! You have limited access to scanning features as a guest user.';
+      return t('guestAccessMsg');
     }
   };
 
   const renderQuickActions = () => (
     <View style={styles.quickActionsContainer}>
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
+      <Text style={styles.sectionTitle}>{t('quickActions')}</Text>
       
       <View style={styles.actionGrid}>
         <TouchableOpacity style={styles.actionCard} onPress={navigateToScan}>
@@ -87,7 +86,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.actionIconText}>📷</Text>
           </View>
           <Text style={styles.actionTitle}>Scan Label</Text>
-          <Text style={styles.actionDescription}>Analyze nutrition facts</Text>
+          <Text style={styles.actionDescription}>{t('analyzeNutrition')}</Text>
         </TouchableOpacity>
 
         {user?.role === 'superadmin' ? (
@@ -104,7 +103,7 @@ const HomeScreen: React.FC = () => {
               <Text style={styles.actionIconText}>📜</Text>
             </View>
             <Text style={styles.actionTitle}>History</Text>
-            <Text style={styles.actionDescription}>View past scans</Text>
+            <Text style={styles.actionDescription}>{t('viewPastScans')}</Text>
           </TouchableOpacity>
         )}
 
@@ -113,7 +112,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.actionIconText}>🗺️</Text>
           </View>
           <Text style={styles.actionTitle}>Map</Text>
-          <Text style={styles.actionDescription}>School locations</Text>
+          <Text style={styles.actionDescription}>{t('schoolLocations')}</Text>
         </TouchableOpacity>
 
         {user?.role === 'superadmin' && (
@@ -122,7 +121,7 @@ const HomeScreen: React.FC = () => {
               <Text style={styles.actionIconText}>🏫</Text>
             </View>
             <Text style={styles.actionTitle}>Schools</Text>
-            <Text style={styles.actionDescription}>Manage schools</Text>
+            <Text style={styles.actionDescription}>{t('manageSchools')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -131,7 +130,7 @@ const HomeScreen: React.FC = () => {
 
   const renderLearnSection = () => (
     <View style={styles.learnCard}>
-      <Text style={[styles.sectionTitle, { marginLeft: theme.spacing[4], marginTop: theme.spacing[2] }]}>Learn & Guidelines</Text>
+      <Text style={[styles.sectionTitle, { marginLeft: theme.spacing[4], marginTop: theme.spacing[2] }]}>{t('learnGuidelines')}</Text>
       
       {/* Tab Navigation */}
       <View style={styles.tabContainer}>
@@ -170,42 +169,36 @@ const HomeScreen: React.FC = () => {
               Guidelines on Healthy Food and Beverage Choices in Schools and in DepEd Offices
             </Text>
             <TouchableOpacity style={styles.linkButton} onPress={openDepEdGuidelines}>
-              <Text style={styles.linkButtonText}>📄 Read Full Document</Text>
+              <Text style={styles.linkButtonText}>📄 {t('readFullDoc')}</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {activeTab === 'categories' && (
           <View>
-            <Text style={styles.tabContentTitle}>Food Categories</Text>
+            <Text style={styles.tabContentTitle}>{t('foodCategories')}</Text>
             
             <View style={styles.categoryItem}>
               <View style={[styles.categoryIndicator, { backgroundColor: '#10b981' }]} />
               <View style={styles.categoryContent}>
-                <Text style={styles.categoryTitle}>GREEN - Always Available</Text>
-                <Text style={styles.categoryDescription}>
-                  Foods that meet all nutritional standards and can be sold anytime
-                </Text>
+                <Text style={styles.categoryTitle}>GREEN - {t('alwaysAvailable')}</Text>
+                <Text style={styles.categoryDescription}>{t('alwaysAvailableDesc')}</Text>
               </View>
             </View>
 
             <View style={styles.categoryItem}>
               <View style={[styles.categoryIndicator, { backgroundColor: '#f59e0b' }]} />
               <View style={styles.categoryContent}>
-                <Text style={styles.categoryTitle}>YELLOW - Sometimes Available</Text>
-                <Text style={styles.categoryDescription}>
-                  Foods that can be sold occasionally with restrictions
-                </Text>
+                <Text style={styles.categoryTitle}>YELLOW - {t('sometimesAvailable')}</Text>
+                <Text style={styles.categoryDescription}>{t('sometimesAvailableDesc')}</Text>
               </View>
             </View>
 
             <View style={styles.categoryItem}>
               <View style={[styles.categoryIndicator, { backgroundColor: '#ef4444' }]} />
               <View style={styles.categoryContent}>
-                <Text style={styles.categoryTitle}>RED - Not Allowed</Text>
-                <Text style={styles.categoryDescription}>
-                  Foods that do not meet nutritional standards and are prohibited
-                </Text>
+                <Text style={styles.categoryTitle}>RED - {t('notAllowed')}</Text>
+                <Text style={styles.categoryDescription}>{t('notAllowedDesc')}</Text>
               </View>
             </View>
           </View>
@@ -213,15 +206,15 @@ const HomeScreen: React.FC = () => {
 
         {activeTab === 'examples' && (
           <View>
-            <Text style={styles.tabContentTitle}>Example Foods</Text>
+            <Text style={styles.tabContentTitle}>{t('exampleFoods')}</Text>
             
             <View style={styles.exampleItem}>
               <View style={[styles.exampleImage, { backgroundColor: '#10b981' }]}>
                 <Text style={styles.exampleImageText}>🥗</Text>
               </View>
               <View style={styles.exampleContent}>
-                <Text style={styles.exampleTitle}>Fresh Fruits</Text>
-                <Text style={styles.exampleDescription}>GREEN - Always available</Text>
+                <Text style={styles.exampleTitle}>{t('freshFruits')}</Text>
+                <Text style={styles.exampleDescription}>GREEN - {t('alwaysAvailable')}</Text>
               </View>
             </View>
 
@@ -231,7 +224,7 @@ const HomeScreen: React.FC = () => {
               </View>
               <View style={styles.exampleContent}>
                 <Text style={styles.exampleTitle}>Low-fat Cookies</Text>
-                <Text style={styles.exampleDescription}>YELLOW - Sometimes available</Text>
+                <Text style={styles.exampleDescription}>YELLOW - t('sometimesAvailable')</Text>
               </View>
             </View>
 
@@ -241,7 +234,7 @@ const HomeScreen: React.FC = () => {
               </View>
               <View style={styles.exampleContent}>
                 <Text style={styles.exampleTitle}>Chocolate Candies</Text>
-                <Text style={styles.exampleDescription}>RED - Not allowed</Text>
+                <Text style={styles.exampleDescription}>RED - t('notAllowed')</Text>
               </View>
             </View>
           </View>
@@ -252,9 +245,9 @@ const HomeScreen: React.FC = () => {
 
   const renderAnonymousContent = () => (
     <View style={styles.anonymousCard}>
-      <Text style={styles.sectionTitle}>How to Report</Text>
+      <Text style={styles.sectionTitle}>{t('howToReport')}</Text>
       <Text style={styles.anonymousText}>
-        As a guest user, you can help improve food safety by reporting non-compliant products.
+        {t('guestHelpReport')}
       </Text>
       
       <TouchableOpacity style={styles.wizardButton} onPress={navigateToScan}>
@@ -262,7 +255,7 @@ const HomeScreen: React.FC = () => {
       </TouchableOpacity>
       
       <Text style={styles.anonymousNote}>
-        Your reports will be reviewed by administrators and contribute to food safety monitoring.
+        {t('guestReportsReviewed')}
       </Text>
     </View>
   );

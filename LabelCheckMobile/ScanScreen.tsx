@@ -21,6 +21,7 @@ import { useAuth } from './src/contexts/AuthContext';
 import { storage } from './src/services/api';
 import { theme, getComplianceColor, getComplianceEmoji } from './src/styles/theme';
 import ReportModal from './src/components/ReportModal';
+import { useLanguage } from './src/contexts/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
@@ -42,6 +43,7 @@ export default function ScanScreen() {
   const [showReportModal, setShowReportModal] = useState(false);
   const [productName, setProductName] = useState('');
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   const selectPhoto = () => {
     launchImageLibrary({ mediaType: 'photo' }, (resp) => {
@@ -60,15 +62,15 @@ export default function ScanScreen() {
           PermissionsAndroid.PERMISSIONS.CAMERA,
           {
             title: 'Camera Permission',
-            message: 'LabelCheck needs access to your camera to take photos of nutrition labels.',
-            buttonNeutral: 'Ask Me Later',
+            message: t('cameraRationale'),
+            buttonNeutral: t('askMeLater'),
             buttonNegative: 'Cancel',
             buttonPositive: 'OK',
           }
         );
         return granted === PermissionsAndroid.RESULTS.GRANTED;
       } catch (err) {
-        Alert.alert('Permission Error', 'Failed to request camera permission.');
+        Alert.alert('Permission Error', t('failedRequestCamera'));
         return false;
       }
     }
@@ -79,7 +81,7 @@ export default function ScanScreen() {
   const takePhoto = async () => {
     const hasPermission = await requestCameraPermission();
     if (!hasPermission) {
-      Alert.alert('Camera Permission Denied', 'Please enable camera access in your device settings to take a photo.');
+      Alert.alert(t('cameraDeniedTitle'), t('cameraDeniedMsg'));
       return;
     }
     launchCamera({ mediaType: 'photo' }, (resp) => {
@@ -88,7 +90,7 @@ export default function ScanScreen() {
         return;
       }
       if (resp.errorCode) {
-        Alert.alert('Camera Error', resp.errorMessage || 'Failed to open camera.');
+        Alert.alert('Camera Error', resp.errorMessage || t('failedOpenCamera'));
         return;
       }
       const asset: Asset | undefined = resp.assets?.[0];
@@ -96,7 +98,7 @@ export default function ScanScreen() {
         setPhotoUri(asset.uri);
         setResult(null);
       } else {
-        Alert.alert('Camera Error', 'No image was captured.');
+        Alert.alert('Camera Error', t('noImageCaptured'));
       }
     });
   };
@@ -125,14 +127,14 @@ export default function ScanScreen() {
       // Handle specific nutrition label detection errors
       if (errorData?.error === 'No nutrition facts detected') {
         Alert.alert(
-          '🔍 No Nutrition Label Found',
+          `🔍 ${t('noNutritionLabelFound')}`,
           errorData.message,
           [
             {
               text: 'Tips',
               onPress: () => Alert.alert(
                 '📸 Photo Tips',
-                '• Ensure the nutrition facts panel is fully visible\n• Use good lighting\n• Hold the camera steady\n• Make sure text is clear and readable\n• Avoid shadows or glare'
+                t('ensurePanelVisible')
               )
             },
             { text: 'Try Again', style: 'default' }
@@ -146,8 +148,8 @@ export default function ScanScreen() {
             {
               text: 'Photo Tips',
               onPress: () => Alert.alert(
-                '✨ Better Photo Tips',
-                '• Move closer to the nutrition label\n• Ensure good lighting (avoid shadows)\n• Keep the camera steady\n• Clean the camera lens\n• Make sure the label is not wrinkled or damaged'
+                `✨ ${t('betterPhotoTips')}`,
+                `• ${t('betterPhotoTipsList')}`
               )
             },
             { text: 'Retry', style: 'default' }
@@ -157,7 +159,7 @@ export default function ScanScreen() {
         // Generic error handling
         Alert.alert(
           'Scan Failed',
-          errorData?.message || error.response?.data?.error || 'Failed to scan the image. Please try again.'
+          errorData?.message || error.response?.data?.error || t('failedToScan')
         );
       }
     } finally {
@@ -166,7 +168,7 @@ export default function ScanScreen() {
   };
 
   const getNutrientStatus = (value: number | null, category: string) => {
-    if (value === null) return 'Not detected';
+    if (value === null) return t('notDetected');
     return `${value} — ${getComplianceEmoji(category)}`;
   };
 
@@ -194,7 +196,7 @@ export default function ScanScreen() {
   const handleSaveResult = async () => {
     if (!result) return;
     if (!productName.trim()) {
-      Alert.alert('Product name required', 'Please enter the name of the packaged food.');
+      Alert.alert(t('productNameRequired'), t('pleaseEnterFoodName'));
       return;
     }
     try {
@@ -209,7 +211,7 @@ export default function ScanScreen() {
           }
         } catch (err) {
           console.error('Error in scanAPI.updateFoodName:', err);
-          Alert.alert('Error', 'Failed to update product name in history.');
+          Alert.alert('Error', t('failedUpdateHistory'));
         }
         if (patchSuccess) {
           Alert.alert('Success', 'Scan result saved to history.');
@@ -224,17 +226,17 @@ export default function ScanScreen() {
             timestamp: new Date().toISOString(),
           };
           await storage.saveGuestHistory([newEntry, ...(prev || [])]);
-          Alert.alert('Success', 'Scan result saved to history.');
+          Alert.alert('Success', t('savedToHistory'));
         } catch (err) {
           console.error('Error saving guest history:', err);
-          Alert.alert('Error', 'Failed to save result.');
+          Alert.alert('Error', t('errorSavingGuestHistory'));
         }
       }
       setShowSaveModal(false);
       setProductName('');
     } catch (error) {
       console.error('Save error:', error);
-      Alert.alert('Error', 'Failed to save result.');
+      Alert.alert('Error', t('failedToSave'));
     }
   };
 
@@ -242,8 +244,8 @@ export default function ScanScreen() {
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Scan Nutrition Label</Text>
-        <Text style={styles.subtitle}>Analyze food compliance instantly</Text>
+        <Text style={styles.title}>{t('scanNutritionLabel')}</Text>
+        <Text style={styles.subtitle}>{t('analyzeFoodCompliance')}</Text>
       </View>
 
       {/* Photo Section */}
@@ -252,27 +254,27 @@ export default function ScanScreen() {
           <View style={styles.imageContainer}>
             <Image source={{ uri: photoUri }} style={styles.image} />
             <TouchableOpacity style={styles.retakeButton} onPress={() => setPhotoUri(null)}>
-              <Text style={styles.retakeButtonText}>🔄 Retake</Text>
+              <Text style={styles.retakeButtonText}>🔄 {t('retake')}</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.uploadArea}>
             <Text style={styles.uploadIcon}>📷</Text>
-            <Text style={styles.uploadTitle}>Take or Select Photo</Text>
+            <Text style={styles.uploadTitle}>{t('takeOrSelectPhoto')}</Text>
             <Text style={styles.uploadSubtitle}>
               {user?.role === 'anonymous' 
-                ? 'Take a photo of the nutrition facts panel (camera only)'
-                : 'Capture a clear image of the nutrition facts panel'
+                ? t('guestCaptureMsg')
+                : t('captureClearImage')
               }
             </Text>
             
             <View style={styles.uploadButtons}>
-              <TouchableOpacity style={styles.uploadButton} onPress={takePhoto}>
-                <Text style={styles.uploadButtonText}>📸 Camera</Text>
+              <TouchableOpacity style={[styles.uploadButton, { flex: 1 }]} onPress={takePhoto}>
+                <Text style={styles.uploadButtonText}>📸 {t('camera')}</Text>
               </TouchableOpacity>
               {user?.role !== 'anonymous' && (
-                <TouchableOpacity style={styles.uploadButton} onPress={selectPhoto}>
-                  <Text style={styles.uploadButtonText}>📁 Gallery</Text>
+                <TouchableOpacity style={[styles.uploadButton, { flex: 1 }]} onPress={selectPhoto}>
+                  <Text style={styles.uploadButtonText}>📁 {t('gallery')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -291,7 +293,7 @@ export default function ScanScreen() {
             {loading ? (
               <ActivityIndicator color={theme.colors.white} />
             ) : (
-              <Text style={styles.scanButtonText}>🔍 Analyze Nutrition Label</Text>
+              <Text style={styles.scanButtonText}>🔍 {t('analyzeNutritionLabel')}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -300,12 +302,12 @@ export default function ScanScreen() {
       {/* Results Section */}
       {result && (
         <View style={styles.resultsSection}>
-          <Text style={styles.resultsTitle}>Analysis Results</Text>
+          <Text style={styles.resultsTitle}>{t('analysisResults')}</Text>
           
           {/* Overall Compliance */}
           <View style={styles.complianceCard}>
             <View style={styles.complianceHeader}>
-              <Text style={styles.complianceTitle}>Overall Compliance</Text>
+              <Text style={styles.complianceTitle}>{t('overallCompliance')}</Text>
               <View style={[
                 styles.complianceBadge,
                 { backgroundColor: getComplianceColor(result.category) }
@@ -319,7 +321,7 @@ export default function ScanScreen() {
 
           {/* Nutrient Details */}
           <View style={styles.nutrientsCard}>
-            <Text style={styles.nutrientsTitle}>Nutritional Values</Text>
+            <Text style={styles.nutrientsTitle}>{t('nutritionalValues')}</Text>
             
             {Object.entries(fieldLabels).map(([key, label]) => (
               <View key={key} style={styles.nutrientRow}>
@@ -335,9 +337,9 @@ export default function ScanScreen() {
           {result.category === 'RED' && (
             <View style={styles.warningCard}>
               <Text style={styles.warningIcon}>⚠️</Text>
-              <Text style={styles.warningTitle}>RED Category Product</Text>
+              <Text style={styles.warningTitle}>{t('redCategoryProduct')}</Text>
               <Text style={styles.warningText}>
-                This product does not meet DepEd nutritional guidelines and should not be sold in school canteens.
+                {t('redCategoryMsg')}
               </Text>
               
               {user?.role === 'anonymous' && (
@@ -345,7 +347,7 @@ export default function ScanScreen() {
                   style={styles.reportButton} 
                   onPress={() => setShowReportModal(true)}
                 >
-                  <Text style={styles.reportButtonText}>🚨 Report This Product</Text>
+                  <Text style={styles.reportButtonText}>🚨 {t('reportThisProduct')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -353,7 +355,7 @@ export default function ScanScreen() {
 
           {/* Save Button */}
           <TouchableOpacity style={styles.saveButton} onPress={() => setShowSaveModal(true)}>
-            <Text style={styles.saveButtonText}>💾 Save to History</Text>
+            <Text style={styles.saveButtonText}>💾 {t('saveToHistory')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -366,9 +368,9 @@ export default function ScanScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Complete Missing Data</Text>
+            <Text style={styles.modalTitle}>{t('completeMissingData')}</Text>
             <Text style={styles.modalSubtitle}>
-              Some nutritional values couldn't be detected. Please enter them manually:
+              {t('enterManuallyPrompt')}:
             </Text>
             
             {missingFields.map((field) => (
@@ -386,10 +388,10 @@ export default function ScanScreen() {
             
             <View style={styles.modalButtons}>
               <TouchableOpacity style={styles.cancelButton} onPress={() => setShowManualModal(false)}>
-                <Text style={styles.cancelButtonText}>Cancel</Text>
+                <Text style={styles.cancelButtonText}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.submitButton} onPress={handleManualSubmit}>
-                <Text style={styles.submitButtonText}>Submit</Text>
+                <Text style={styles.submitButtonText}>{t('submit')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -404,13 +406,13 @@ export default function ScanScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Save Scan Result</Text>
+            <Text style={styles.modalTitle}>{t('saveScanResult')}</Text>
             <Text style={styles.modalSubtitle}>
-              Enter the name of the food product to save it to your history:
+              {t('enterFoodNameToSave')}:
             </Text>
             
             <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Product Name</Text>
+              <Text style={styles.inputLabel}>{t('productName')}</Text>
               <TextInput
                 style={styles.input}
                 value={productName}
@@ -421,10 +423,10 @@ export default function ScanScreen() {
             
             <View style={styles.modalButtons}>
               <TouchableOpacity style={styles.cancelButton} onPress={() => setShowSaveModal(false)}>
-                <Text style={styles.cancelButtonText}>Cancel</Text>
+                <Text style={styles.cancelButtonText}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.submitButton} onPress={handleSaveResult}>
-                <Text style={styles.submitButtonText}>Save</Text>
+                <Text style={styles.submitButtonText}>{t('save')}</Text>
               </TouchableOpacity>
             </View>
           </View>

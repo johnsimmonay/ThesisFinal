@@ -169,29 +169,29 @@ const ReportsScreen: React.FC = () => {
 
     return (
       <View style={styles.statsContainer}>
-        <Text style={styles.statsTitle}>{t('reportStatistics')}</Text>
+        <Text style={styles.statsTitle}>Report Statistics</Text>
         <View style={styles.statsGrid}>
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>{stats.total}</Text>
-            <Text style={styles.statLabel}>{t('totalReports')}</Text>
+            <Text style={styles.statLabel}>Total Reports</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statNumber, { color: theme.colors.warning }]}>
               {stats.pending}
             </Text>
-            <Text style={styles.statLabel}>{t('pending')}</Text>
+            <Text style={styles.statLabel}>Pending</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statNumber, { color: theme.colors.primary }]}>
               {stats.reviewed}
             </Text>
-            <Text style={styles.statLabel}>{t('reviewed')}</Text>
+            <Text style={styles.statLabel}>Reviewed</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statNumber, { color: theme.colors.success }]}>
               {stats.resolved}
             </Text>
-            <Text style={styles.statLabel}>{t('resolved')}</Text>
+            <Text style={styles.statLabel}>Resolved</Text>
           </View>
         </View>
       </View>
@@ -200,7 +200,7 @@ const ReportsScreen: React.FC = () => {
 
   const renderFilters = () => (
     <View style={styles.filtersContainer}>
-      <Text style={styles.filtersTitle}>{t('filterByStatus')}</Text>
+      <Text style={styles.filtersTitle}>Filter by Status</Text>
       <View style={styles.filterButtons}>
         {['all', 'pending', 'reviewed', 'resolved', 'dismissed'].map((status) => (
           <TouchableOpacity
@@ -215,7 +215,7 @@ const ReportsScreen: React.FC = () => {
               styles.filterButtonText,
               statusFilter === status && styles.filterButtonTextActive
             ]}>
-              {status === 'all' ? 'All' : t(getStatusText(status))}
+              {status === 'all' ? 'All' : getStatusText(status)}
             </Text>
           </TouchableOpacity>
         ))}
@@ -227,7 +227,7 @@ const ReportsScreen: React.FC = () => {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>{t('loading')}</Text>
+        <Text style={styles.loadingText}>Loading reports...</Text>
       </View>
     );
   }
@@ -241,9 +241,9 @@ const ReportsScreen: React.FC = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>{t('guestReports')}</Text>
+          <Text style={styles.title}>Guest Reports</Text>
           <Text style={styles.subtitle}>
-            {t('guestReportsSubtitle')}
+            Reports from guest users about non-compliant products
           </Text>
         </View>
 
@@ -257,11 +257,11 @@ const ReportsScreen: React.FC = () => {
         {reports.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📋</Text>
-            <Text style={styles.emptyTitle}>{t('noReportsTitle')}</Text>
+            <Text style={styles.emptyTitle}>No Reports Found</Text>
             <Text style={styles.emptySubtitle}>
               {statusFilter === 'all' 
-                ? t('noReportsAll')
-                : t('noReportsFiltered', { status: t(getStatusText(statusFilter)) })
+                ? 'No reports have been submitted yet.'
+                : `No ${statusFilter} reports found.`
               }
             </Text>
           </View>
@@ -284,12 +284,12 @@ const ReportsScreen: React.FC = () => {
         onRequestClose={() => setShowDetailModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { maxHeight: '90%' }]}>
             <ScrollView showsVerticalScrollIndicator={false}>
               {selectedReport && (
                 <>
                   <View style={styles.modalHeader}>
-                    <Text style={styles.modalTitle}>{t('reportDetails')}</Text>
+                    <Text style={styles.modalTitle}>Report Details</Text>
                     <TouchableOpacity
                       style={styles.closeButton}
                       onPress={() => setShowDetailModal(false)}
@@ -299,39 +299,39 @@ const ReportsScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>{t('productInformation')}</Text>
+                    <Text style={styles.sectionTitle}>Product Information</Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>{t('product')}: </Text>
+                      <Text style={styles.detailLabel}>Product: </Text>
                       {selectedReport.productName}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>{t('category')}: </Text>
+                      <Text style={styles.detailLabel}>Category: </Text>
                       {getComplianceEmoji(selectedReport.scanResult.category)} {selectedReport.scanResult.category}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>{t('school')}: </Text>
+                      <Text style={styles.detailLabel}>School: </Text>
                       {selectedReport.schoolName}
                     </Text>
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>{t('reporterInformation')}</Text>
+                    <Text style={styles.sectionTitle}>Reporter Information</Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>{t('name')}: </Text>
+                      <Text style={styles.detailLabel}>Name: </Text>
                       {selectedReport.reporterName || 'Anonymous'}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>{t('phone')}: </Text>
+                      <Text style={styles.detailLabel}>Phone: </Text>
                       {selectedReport.phoneNumber}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>{t('reported')}: </Text>
+                      <Text style={styles.detailLabel}>Reported: </Text>
                       {formatDate(selectedReport.reportDate)}
                     </Text>
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>{t('productImage')}</Text>
+                    <Text style={styles.sectionTitle}>Product Image</Text>
                     <Image
                       source={{ uri: `${API_BASE_URL}/reports/image/${selectedReport.imageUrl}` }}
                       style={styles.productImage}
@@ -340,28 +340,28 @@ const ReportsScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>{t('nutritionalValues')}</Text>
+                    <Text style={styles.sectionTitle}>Nutritional Values</Text>
                     <View style={styles.nutritionGrid}>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>{t('carbs')}</Text>
+                        <Text style={styles.nutritionLabel}>Carbs</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.totalCarb !== null && selectedReport.scanResult.totalCarb !== undefined ? `${selectedReport.scanResult.totalCarb}g` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>{t('sodium')}</Text>
+                        <Text style={styles.nutritionLabel}>Sodium</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.sodium !== null && selectedReport.scanResult.sodium !== undefined ? `${selectedReport.scanResult.sodium}mg` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>{t('satFat')}</Text>
+                        <Text style={styles.nutritionLabel}>Sat Fat</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.satFat !== null && selectedReport.scanResult.satFat !== undefined ? `${selectedReport.scanResult.satFat}g` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>{t('transFat')}</Text>
+                        <Text style={styles.nutritionLabel}>Trans Fat</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.transFat !== null && selectedReport.scanResult.transFat !== undefined ? `${selectedReport.scanResult.transFat}g` : 'N/A'}
                         </Text>
@@ -370,7 +370,7 @@ const ReportsScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>{t('statusActions')}</Text>
+                    <Text style={styles.sectionTitle}>Status Actions</Text>
                     <View style={styles.actionButtons}>
                       {selectedReport.status === 'pending' && (
                         <>
@@ -378,19 +378,19 @@ const ReportsScreen: React.FC = () => {
                             style={[styles.actionButton, { backgroundColor: theme.colors.primary }]}
                             onPress={() => updateReportStatus(selectedReport.id, 'reviewed')}
                           >
-                            <Text style={styles.actionButtonText}>{t('markReviewed')}</Text>
+                            <Text style={styles.actionButtonText}>Mark as Reviewed</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={[styles.actionButton, { backgroundColor: theme.colors.success }]}
                             onPress={() => updateReportStatus(selectedReport.id, 'resolved')}
                           >
-                            <Text style={styles.actionButtonText}>{t('markResolved')}</Text>
+                            <Text style={styles.actionButtonText}>Mark as Resolved</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={[styles.actionButton, { backgroundColor: theme.colors.error }]}
                             onPress={() => updateReportStatus(selectedReport.id, 'dismissed')}
                           >
-                            <Text style={styles.actionButtonText}>{t('dismissReport')}</Text>
+                            <Text style={styles.actionButtonText}>Dismiss Report</Text>
                           </TouchableOpacity>
                         </>
                       )}
@@ -410,6 +410,30 @@ const ReportsScreen: React.FC = () => {
                           </TouchableOpacity>
                         </>
                       )}
+                      {/* Delete report */}
+                      <TouchableOpacity
+                        style={[styles.actionButton, { backgroundColor: theme.colors.error }]}
+                        onPress={async () => {
+                          if (!selectedReport) return;
+                          Alert.alert('Delete Report', 'Are you sure you want to delete this report?', [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Delete', style: 'destructive', onPress: async () => {
+                              try {
+                                await scanAPI.deleteReport(selectedReport.id);
+                                setShowDetailModal(false);
+                                setSelectedReport(null);
+                                loadReports();
+                                loadStats();
+                                Alert.alert('Deleted', 'Report deleted successfully');
+                              } catch (e) {
+                                Alert.alert('Error', 'Failed to delete report');
+                              }
+                            }}
+                          ]);
+                        }}
+                      >
+                        <Text style={styles.actionButtonText}>Delete Report</Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
                 </>
