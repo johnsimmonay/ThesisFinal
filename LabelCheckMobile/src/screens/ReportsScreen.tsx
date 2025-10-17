@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { theme, getComplianceColor, getComplianceEmoji } from '../styles/theme';
+import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, API_BASE_URL } from '../services/api';
 
 const { width } = Dimensions.get('window');
@@ -40,6 +41,7 @@ const ReportsScreen: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [stats, setStats] = useState<any>(null);
   const isFocused = useIsFocused();
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (isFocused) {
@@ -74,8 +76,11 @@ const ReportsScreen: React.FC = () => {
     try {
       await scanAPI.updateReportStatus(reportId, status, notes);
       Alert.alert('Success', 'Report status updated successfully');
-      loadReports();
-      loadStats();
+      // Refresh data then close the modal
+      await loadReports();
+      await loadStats();
+      setShowDetailModal(false);
+      setSelectedReport(null);
     } catch (error) {
       console.error('Error updating report status:', error);
       Alert.alert('Error', 'Failed to update report status');
@@ -164,29 +169,29 @@ const ReportsScreen: React.FC = () => {
 
     return (
       <View style={styles.statsContainer}>
-        <Text style={styles.statsTitle}>Report Statistics</Text>
+        <Text style={styles.statsTitle}>{t('reportStatistics')}</Text>
         <View style={styles.statsGrid}>
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>{stats.total}</Text>
-            <Text style={styles.statLabel}>Total Reports</Text>
+            <Text style={styles.statLabel}>{t('totalReports')}</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statNumber, { color: theme.colors.warning }]}>
               {stats.pending}
             </Text>
-            <Text style={styles.statLabel}>Pending</Text>
+            <Text style={styles.statLabel}>{t('pending')}</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statNumber, { color: theme.colors.primary }]}>
               {stats.reviewed}
             </Text>
-            <Text style={styles.statLabel}>Reviewed</Text>
+            <Text style={styles.statLabel}>{t('reviewed')}</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statNumber, { color: theme.colors.success }]}>
               {stats.resolved}
             </Text>
-            <Text style={styles.statLabel}>Resolved</Text>
+            <Text style={styles.statLabel}>{t('resolved')}</Text>
           </View>
         </View>
       </View>
@@ -195,7 +200,7 @@ const ReportsScreen: React.FC = () => {
 
   const renderFilters = () => (
     <View style={styles.filtersContainer}>
-      <Text style={styles.filtersTitle}>Filter by Status</Text>
+      <Text style={styles.filtersTitle}>{t('filterByStatus')}</Text>
       <View style={styles.filterButtons}>
         {['all', 'pending', 'reviewed', 'resolved', 'dismissed'].map((status) => (
           <TouchableOpacity
@@ -210,7 +215,7 @@ const ReportsScreen: React.FC = () => {
               styles.filterButtonText,
               statusFilter === status && styles.filterButtonTextActive
             ]}>
-              {status === 'all' ? 'All' : getStatusText(status)}
+              {status === 'all' ? 'All' : t(getStatusText(status))}
             </Text>
           </TouchableOpacity>
         ))}
@@ -222,7 +227,7 @@ const ReportsScreen: React.FC = () => {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Loading reports...</Text>
+        <Text style={styles.loadingText}>{t('loading')}</Text>
       </View>
     );
   }
@@ -236,9 +241,9 @@ const ReportsScreen: React.FC = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Guest Reports</Text>
+          <Text style={styles.title}>{t('guestReports')}</Text>
           <Text style={styles.subtitle}>
-            Reports from guest users about non-compliant products
+            {t('guestReportsSubtitle')}
           </Text>
         </View>
 
@@ -252,11 +257,11 @@ const ReportsScreen: React.FC = () => {
         {reports.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📋</Text>
-            <Text style={styles.emptyTitle}>No Reports Found</Text>
+            <Text style={styles.emptyTitle}>{t('noReportsTitle')}</Text>
             <Text style={styles.emptySubtitle}>
               {statusFilter === 'all' 
-                ? 'No reports have been submitted yet.'
-                : `No ${statusFilter} reports found.`
+                ? t('noReportsAll')
+                : t('noReportsFiltered', { status: t(getStatusText(statusFilter)) })
               }
             </Text>
           </View>
@@ -284,7 +289,7 @@ const ReportsScreen: React.FC = () => {
               {selectedReport && (
                 <>
                   <View style={styles.modalHeader}>
-                    <Text style={styles.modalTitle}>Report Details</Text>
+                    <Text style={styles.modalTitle}>{t('reportDetails')}</Text>
                     <TouchableOpacity
                       style={styles.closeButton}
                       onPress={() => setShowDetailModal(false)}
@@ -294,39 +299,39 @@ const ReportsScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>Product Information</Text>
+                    <Text style={styles.sectionTitle}>{t('productInformation')}</Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>Product: </Text>
+                      <Text style={styles.detailLabel}>{t('product')}: </Text>
                       {selectedReport.productName}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>Category: </Text>
+                      <Text style={styles.detailLabel}>{t('category')}: </Text>
                       {getComplianceEmoji(selectedReport.scanResult.category)} {selectedReport.scanResult.category}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>School: </Text>
+                      <Text style={styles.detailLabel}>{t('school')}: </Text>
                       {selectedReport.schoolName}
                     </Text>
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>Reporter Information</Text>
+                    <Text style={styles.sectionTitle}>{t('reporterInformation')}</Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>Name: </Text>
+                      <Text style={styles.detailLabel}>{t('name')}: </Text>
                       {selectedReport.reporterName || 'Anonymous'}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>Phone: </Text>
+                      <Text style={styles.detailLabel}>{t('phone')}: </Text>
                       {selectedReport.phoneNumber}
                     </Text>
                     <Text style={styles.detailText}>
-                      <Text style={styles.detailLabel}>Reported: </Text>
+                      <Text style={styles.detailLabel}>{t('reported')}: </Text>
                       {formatDate(selectedReport.reportDate)}
                     </Text>
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>Product Image</Text>
+                    <Text style={styles.sectionTitle}>{t('productImage')}</Text>
                     <Image
                       source={{ uri: `${API_BASE_URL}/reports/image/${selectedReport.imageUrl}` }}
                       style={styles.productImage}
@@ -335,28 +340,28 @@ const ReportsScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>Nutritional Values</Text>
+                    <Text style={styles.sectionTitle}>{t('nutritionalValues')}</Text>
                     <View style={styles.nutritionGrid}>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>Carbs</Text>
+                        <Text style={styles.nutritionLabel}>{t('carbs')}</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.totalCarb !== null && selectedReport.scanResult.totalCarb !== undefined ? `${selectedReport.scanResult.totalCarb}g` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>Sodium</Text>
+                        <Text style={styles.nutritionLabel}>{t('sodium')}</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.sodium !== null && selectedReport.scanResult.sodium !== undefined ? `${selectedReport.scanResult.sodium}mg` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>Sat Fat</Text>
+                        <Text style={styles.nutritionLabel}>{t('satFat')}</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.satFat !== null && selectedReport.scanResult.satFat !== undefined ? `${selectedReport.scanResult.satFat}g` : 'N/A'}
                         </Text>
                       </View>
                       <View style={styles.nutritionItem}>
-                        <Text style={styles.nutritionLabel}>Trans Fat</Text>
+                        <Text style={styles.nutritionLabel}>{t('transFat')}</Text>
                         <Text style={styles.nutritionValue}>
                           {selectedReport.scanResult.transFat !== null && selectedReport.scanResult.transFat !== undefined ? `${selectedReport.scanResult.transFat}g` : 'N/A'}
                         </Text>
@@ -365,7 +370,7 @@ const ReportsScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionTitle}>Status Actions</Text>
+                    <Text style={styles.sectionTitle}>{t('statusActions')}</Text>
                     <View style={styles.actionButtons}>
                       {selectedReport.status === 'pending' && (
                         <>
@@ -373,19 +378,19 @@ const ReportsScreen: React.FC = () => {
                             style={[styles.actionButton, { backgroundColor: theme.colors.primary }]}
                             onPress={() => updateReportStatus(selectedReport.id, 'reviewed')}
                           >
-                            <Text style={styles.actionButtonText}>Mark as Reviewed</Text>
+                            <Text style={styles.actionButtonText}>{t('markReviewed')}</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={[styles.actionButton, { backgroundColor: theme.colors.success }]}
                             onPress={() => updateReportStatus(selectedReport.id, 'resolved')}
                           >
-                            <Text style={styles.actionButtonText}>Mark as Resolved</Text>
+                            <Text style={styles.actionButtonText}>{t('markResolved')}</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={[styles.actionButton, { backgroundColor: theme.colors.error }]}
                             onPress={() => updateReportStatus(selectedReport.id, 'dismissed')}
                           >
-                            <Text style={styles.actionButtonText}>Dismiss Report</Text>
+                            <Text style={styles.actionButtonText}>{t('dismissReport')}</Text>
                           </TouchableOpacity>
                         </>
                       )}

@@ -10,10 +10,12 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import { theme } from '../styles/theme';
 
 const MoreScreen: React.FC = () => {
   const { user, logout } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const navigation = useNavigation();
 
   const handleLogout = () => {
@@ -57,7 +59,7 @@ const MoreScreen: React.FC = () => {
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>More</Text>
+        <Text style={styles.title}>{t('more')}</Text>
         <Text style={styles.subtitle}>Settings & Information</Text>
       </View>
 
@@ -102,6 +104,29 @@ const MoreScreen: React.FC = () => {
           </View>
           <Text style={styles.actionArrow}>›</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Language */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('language')}</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            style={[styles.langPill, lang === 'en' && styles.langPillActive]}
+            onPress={() => setLang('en')}
+          >
+            <Text style={[styles.langPillText, lang === 'en' && styles.langPillTextActive]}>
+              {t('english')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.langPill, lang === 'tl' && styles.langPillActive]}
+            onPress={() => setLang('tl')}
+          >
+            <Text style={[styles.langPillText, lang === 'tl' && styles.langPillTextActive]}>
+              {t('tagalog')}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Account Actions */}
@@ -321,6 +346,22 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sm,
     color: theme.colors.textTertiary,
     textAlign: 'center',
+  },
+  langPill: {
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[2],
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.gray100,
+  },
+  langPillActive: {
+    backgroundColor: theme.colors.primary,
+  },
+  langPillText: {
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.semibold,
+  },
+  langPillTextActive: {
+    color: theme.colors.white,
   },
 });
 

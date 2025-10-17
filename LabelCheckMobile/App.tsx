@@ -4,6 +4,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, View, StyleSheet, Text, StatusBar } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
+import { LanguageProvider, useLanguage } from './src/contexts/LanguageContext';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import MoreScreen from './src/screens/MoreScreen';
@@ -17,12 +19,13 @@ const Tab = createBottomTabNavigator();
 
 const AppNavigator: React.FC = () => {
   const { isAuthenticated, isLoading, user } = useAuth();
+  const { t } = useLanguage();
 
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#6366f1" />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <Text style={styles.loadingText}>{t('loading')}</Text>
       </View>
     );
   }
@@ -38,6 +41,7 @@ const AppNavigator: React.FC = () => {
   // Determine which tabs to show based on role
   const isSuperadmin = user?.role === 'superadmin';
   const isAdmin = user?.role === 'admin';
+  const isGuest = user?.role === 'anonymous';
   // Guest or anonymous: show History, not Schools
 
   return (
@@ -52,27 +56,22 @@ const AppNavigator: React.FC = () => {
           tabBarInactiveTintColor: '#9ca3af',
           tabBarLabelStyle: styles.tabBarLabel,
           tabBarIcon: ({ color, size, focused }) => {
-            // Use emoji as fallback for icons with better styling
-            const iconStyle = {
-              fontSize: size,
-              opacity: focused ? 1 : 0.7,
-            };
-            
+            const iconProps = { color, size };
             switch (route.name) {
               case 'Home':
-                return <Text style={[iconStyle, { color }]}>🏠</Text>;
+                return <Ionicons name={focused ? 'home' : 'home-outline'} {...iconProps} />;
               case 'History':
-                return <Text style={[iconStyle, { color }]}>📜</Text>;
+                return <Ionicons name={focused ? 'time' : 'time-outline'} {...iconProps} />;
               case 'Schools':
-                return <Text style={[iconStyle, { color }]}>🏫</Text>;
+                return <Ionicons name={focused ? 'school' : 'school-outline'} {...iconProps} />;
               case 'Reports':
-                return <Text style={[iconStyle, { color }]}>📋</Text>;
+                return <Ionicons name={focused ? 'clipboard' : 'clipboard-outline'} {...iconProps} />;
               case 'Scan':
-                return <Text style={[iconStyle, { color }]}>📷</Text>;
+                return <Ionicons name={focused ? 'camera' : 'camera-outline'} {...iconProps} />;
               case 'Map':
-                return <Text style={[iconStyle, { color }]}>🗺️</Text>;
+                return <Ionicons name={focused ? 'map' : 'map-outline'} {...iconProps} />;
               case 'More':
-                return <Text style={[iconStyle, { color }]}>☰</Text>;
+                return <Ionicons name={focused ? 'ellipsis-horizontal-circle' : 'ellipsis-horizontal-circle-outline'} {...iconProps} />;
               default:
                 return null;
             }
@@ -82,42 +81,44 @@ const AppNavigator: React.FC = () => {
         <Tab.Screen 
           name="Home" 
           component={HomeScreen}
-          options={{ tabBarLabel: 'Home' }}
+          options={{ tabBarLabel: t('home') }}
         />
         {isSuperadmin ? (
           <>
             <Tab.Screen 
               name="Schools" 
               component={SchoolsScreen}
-              options={{ tabBarLabel: 'Schools' }}
+            options={{ tabBarLabel: t('schools') }}
             />
             <Tab.Screen 
               name="Reports" 
               component={ReportsScreen}
-              options={{ tabBarLabel: 'Reports' }}
+            options={{ tabBarLabel: t('reports') }}
             />
           </>
         ) : (
           <Tab.Screen 
             name="History" 
             component={HistoryScreen}
-            options={{ tabBarLabel: 'History' }}
+            options={{ tabBarLabel: t('history') }}
           />
         )}
         <Tab.Screen 
           name="Scan" 
           component={ScanScreen}
-          options={{ tabBarLabel: 'Scan' }}
+          options={{ tabBarLabel: t('scan') }}
         />
-        <Tab.Screen 
-          name="Map" 
-          component={MapScreen}
-          options={{ tabBarLabel: 'Map' }}
-        />
+        {(isSuperadmin || isGuest) && (
+          <Tab.Screen 
+            name="Map" 
+            component={MapScreen}
+            options={{ tabBarLabel: t('map') }}
+          />
+        )}
         <Tab.Screen 
           name="More" 
           component={MoreScreen}
-          options={{ tabBarLabel: 'More' }}
+          options={{ tabBarLabel: t('more') }}
         />
       </Tab.Navigator>
     </NavigationContainer>
@@ -128,14 +129,16 @@ const AppNavigator: React.FC = () => {
 
 const App: React.FC = () => (
   <AuthProvider>
-    <StatusBar 
-      barStyle="dark-content" 
-      backgroundColor="#1a1a1a" 
-      translucent={false}
-      animated={true}
-      hidden={false}
-    />
-    <AppNavigator />
+    <LanguageProvider>
+      <StatusBar 
+        barStyle="dark-content" 
+        backgroundColor="#1a1a1a" 
+        translucent={false}
+        animated={true}
+        hidden={false}
+      />
+      <AppNavigator />
+    </LanguageProvider>
   </AuthProvider>
 );
 
