@@ -45,6 +45,9 @@ export default function ScanScreen() {
   const { user } = useAuth();
   const { t } = useLanguage();
 
+  // Track if a backend history entry was created for this scan (implicit via /scan)
+  // We infer and clean up on cancel by deleting the most recent history item without a name
+
   const selectPhoto = () => {
     launchImageLibrary({ mediaType: 'photo' }, (resp) => {
       const asset: Asset | undefined = resp.assets?.[0];
@@ -110,6 +113,35 @@ export default function ScanScreen() {
     try {
       const data = await scanAPI.scanImage(photoUri);
       setResult(data);
+      // Ensure no history persists until user explicitly saves (Option A)
+      if (user && user.role !== 'anonymous') {
+        // Authenticated: cleanup any auto-saved unnamed backend entry
+        try {
+          const history = await scanAPI.getHistory();
+          if (history && history.length > 0) {
+            const latest = history[0];
+            if (!latest.foodName) {
+              await scanAPI.deleteHistoryBulk([latest.id]);
+            }
+          }
+        } catch (cleanupErr) {
+          console.warn('Post-scan cleanup of auto-saved history failed:', cleanupErr);
+        }
+      } else {
+        // Guest: ensure there are no unnamed local entries lingering
+        try {
+          const guestHistory = await storage.getGuestHistory();
+          if (guestHistory && guestHistory.length > 0) {
+            const latestGuest = guestHistory[0];
+            if (!latestGuest.foodName) {
+              const updated = guestHistory.slice(1);
+              await storage.saveGuestHistory(updated);
+            }
+          }
+        } catch (cleanupErr) {
+          console.warn('Post-scan guest history cleanup failed:', cleanupErr);
+        }
+      }
       // If warning and missingFields, show modal
       if (data.warning && data.missingFields) {
         setMissingFields(data.missingFields);
@@ -201,20 +233,14 @@ export default function ScanScreen() {
     }
     try {
       if (user && user.role !== 'anonymous') {
-        // Only update the most recent history entry with the food name
-        let patchSuccess = false;
+        // Explicitly save result now with provided name
         try {
-          const history = await scanAPI.getHistory();
-          if (history && history.length > 0) {
-            await scanAPI.updateFoodName(history[0].id, productName.trim());
-            patchSuccess = true;
-          }
-        } catch (err) {
-          console.error('Error in scanAPI.updateFoodName:', err);
-          Alert.alert('Error', t('failedUpdateHistory'));
-        }
-        if (patchSuccess) {
+          await scanAPI.saveResult(result, productName.trim());
           Alert.alert('Success', 'Scan result saved to history.');
+        } catch (err) {
+          console.error('Error in scanAPI.saveResult:', err);
+          Alert.alert('Error', t('failedToSave'));
+          return;
         }
       } else {
         // Save to guest history in AsyncStorage
@@ -234,9 +260,24 @@ export default function ScanScreen() {
       }
       setShowSaveModal(false);
       setProductName('');
+      // Clear the scan screen after successful save
+      setPhotoUri(null);
+      setResult(null);
+      setManualValues({});
+      setMissingFields([]);
     } catch (error) {
       console.error('Save error:', error);
       Alert.alert('Error', t('failedToSave'));
+    }
+  };
+
+  // Cancel save handler: simply close modal, do not alter history (Option A)
+  const handleCancelSave = async () => {
+    try {
+      setShowSaveModal(false);
+      setProductName('');
+    } catch (e) {
+      // no-op
     }
   };
 
@@ -260,7 +301,9 @@ export default function ScanScreen() {
         ) : (
           <View style={styles.uploadArea}>
             <Text style={styles.uploadIcon}>📷</Text>
-            <Text style={styles.uploadTitle}>{t('takeOrSelectPhoto')}</Text>
+            <Text style={styles.uploadTitle}>
+              {user?.role === 'anonymous' ? t('takeAPhoto') : t('takeOrSelectPhoto')}
+            </Text>
             <Text style={styles.uploadSubtitle}>
               {user?.role === 'anonymous' 
                 ? t('guestCaptureMsg')
@@ -269,7 +312,10 @@ export default function ScanScreen() {
             </Text>
             
             <View style={styles.uploadButtons}>
-              <TouchableOpacity style={[styles.uploadButton, { flex: 1 }]} onPress={takePhoto}>
+              <TouchableOpacity style={[
+                styles.uploadButton, 
+                user?.role === 'anonymous' ? { alignSelf: 'center', minWidth: 200 } : { flex: 1 }
+              ]} onPress={takePhoto}>
                 <Text style={styles.uploadButtonText}>📸 {t('camera')}</Text>
               </TouchableOpacity>
               {user?.role !== 'anonymous' && (
@@ -422,7 +468,7 @@ export default function ScanScreen() {
             </View>
             
             <View style={styles.modalButtons}>
-              <TouchableOpacity style={styles.cancelButton} onPress={() => setShowSaveModal(false)}>
+              <TouchableOpacity style={styles.cancelButton} onPress={handleCancelSave}>
                 <Text style={styles.cancelButtonText}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.submitButton} onPress={handleSaveResult}>
@@ -527,6 +573,7 @@ const styles = StyleSheet.create({
     color: theme.colors.white,
     fontSize: theme.typography.base,
     fontWeight: theme.typography.semibold,
+    textAlign: 'center',
   },
   scanSection: {
     paddingHorizontal: theme.spacing[6],

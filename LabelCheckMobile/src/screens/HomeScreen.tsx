@@ -107,13 +107,15 @@ const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity style={styles.actionCard} onPress={navigateToMap}>
-          <View style={styles.actionIcon}>
-            <Text style={styles.actionIconText}>🗺️</Text>
-          </View>
-          <Text style={styles.actionTitle}>Map</Text>
-          <Text style={styles.actionDescription}>{t('schoolLocations')}</Text>
-        </TouchableOpacity>
+        {(user?.role === 'superadmin' || user?.role === 'anonymous') && (
+          <TouchableOpacity style={styles.actionCard} onPress={navigateToMap}>
+            <View style={styles.actionIcon}>
+              <Text style={styles.actionIconText}>🗺️</Text>
+            </View>
+            <Text style={styles.actionTitle}>Map</Text>
+            <Text style={styles.actionDescription}>{t('schoolLocations')}</Text>
+          </TouchableOpacity>
+        )}
 
         {user?.role === 'superadmin' && (
           <TouchableOpacity style={styles.actionCard} onPress={() => navigation.navigate('Schools' as never)}>
@@ -224,7 +226,7 @@ const HomeScreen: React.FC = () => {
               </View>
               <View style={styles.exampleContent}>
                 <Text style={styles.exampleTitle}>Low-fat Cookies</Text>
-                <Text style={styles.exampleDescription}>YELLOW - t('sometimesAvailable')</Text>
+                <Text style={styles.exampleDescription}>YELLOW - {t('sometimesAvailable')}</Text>
               </View>
             </View>
 
@@ -234,7 +236,7 @@ const HomeScreen: React.FC = () => {
               </View>
               <View style={styles.exampleContent}>
                 <Text style={styles.exampleTitle}>Chocolate Candies</Text>
-                <Text style={styles.exampleDescription}>RED - t('notAllowed')</Text>
+                <Text style={styles.exampleDescription}>RED - {t('notAllowed')}</Text>
               </View>
             </View>
           </View>
@@ -353,7 +355,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 24,
     marginTop: 16,
     marginBottom: 24,
-    padding: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
     borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: {
@@ -367,8 +370,9 @@ const styles = StyleSheet.create({
   welcomeMessage: {
     fontSize: 16,
     color: '#64748b',
-    lineHeight: 24,
+    lineHeight: 22,
     textAlign: 'center',
+    marginBottom: 0,
   },
   quickActionsContainer: {
     paddingHorizontal: 24,
@@ -572,6 +576,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     marginBottom: 16,
+    alignSelf: 'center',
+    minWidth: 200,
   },
   wizardButtonText: {
     color: '#ffffff',

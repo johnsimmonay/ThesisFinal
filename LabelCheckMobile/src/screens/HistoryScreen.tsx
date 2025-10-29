@@ -7,7 +7,9 @@ import {
   ActivityIndicator, 
   Dimensions, 
   TouchableOpacity, 
-  Alert 
+  Alert, 
+  Modal,
+  TextInput
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -33,6 +35,10 @@ const HistoryScreen: React.FC = () => {
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const isFocused = useIsFocused();
   const { t } = useLanguage();
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<ScanEntry | null>(null);
+  const [editedName, setEditedName] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -149,6 +155,47 @@ const HistoryScreen: React.FC = () => {
     );
   };
 
+  const openEditModal = (item: ScanEntry) => {
+    if (isSelectionMode) return;
+    setEditingItem(item);
+    setEditedName(item.foodName || '');
+    setShowEditModal(true);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingItem) return;
+    const trimmed = editedName.trim();
+    if (!trimmed) {
+      Alert.alert('Validation', 'Please enter a product name.');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      if (user && user.role !== 'anonymous') {
+        if (!editingItem.id) throw new Error('Missing item id');
+        await scanAPI.updateFoodName(editingItem.id, trimmed);
+        const response = await scanAPI.getHistory();
+        setHistory(response);
+      } else {
+        // Guest: update local storage entry
+        const key = editingItem.id?.toString() || editingItem.timestamp;
+        const updated = history.map(h =>
+          (h.id?.toString() || h.timestamp) === key ? { ...h, foodName: trimmed } : h
+        );
+        await storage.saveGuestHistory(updated);
+        setHistory(updated);
+      }
+      setShowEditModal(false);
+      setEditingItem(null);
+      setEditedName('');
+    } catch (e) {
+      console.error('Error updating food name:', e);
+      Alert.alert('Error', 'Failed to update the food name.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const renderItem = ({ item }: { item: ScanEntry }) => {
     const itemId = item.id?.toString() || item.timestamp;
     const isSelected = selectedItems.has(itemId);
@@ -207,6 +254,13 @@ const HistoryScreen: React.FC = () => {
               </Text>
             </View>
           </View>
+          {!isSelectionMode && (
+            <View style={styles.rowActions}>
+              <TouchableOpacity style={styles.renameButton} onPress={() => openEditModal(item)}>
+                <Text style={styles.renameButtonText}>✏️ Rename</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           
           <View style={styles.nutritionInfo}>
             <View style={styles.nutritionRow}>
@@ -321,6 +375,50 @@ const HistoryScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* Edit Name Modal */}
+      <Modal visible={showEditModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Edit Product Name</Text>
+            <Text style={styles.modalSubtitle}>Update the name shown in history:</Text>
+
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Product Name</Text>
+              <TextInput
+                style={styles.input}
+                value={editedName}
+                onChangeText={setEditedName}
+                placeholder="e.g., Chips Ahoy Cookies"
+              />
+            </View>
+
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => {
+                  setShowEditModal(false);
+                  setEditingItem(null);
+                  setEditedName('');
+                }}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitButton, savingEdit && { opacity: 0.6 }]}
+                onPress={handleSaveEdit}
+                disabled={savingEdit}
+              >
+                {savingEdit ? (
+                  <ActivityIndicator size="small" color={theme.colors.white} />
+                ) : (
+                  <Text style={styles.submitButtonText}>Save</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -525,6 +623,97 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sm,
     color: theme.colors.textPrimary,
     fontWeight: theme.typography.semibold,
+  },
+  rowActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: theme.spacing[2],
+  },
+  renameButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.colors.gray100,
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+    borderRadius: theme.borderRadius.md,
+    marginBottom: theme.spacing[2],
+  },
+  renameButtonText: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.typography.sm,
+    fontWeight: theme.typography.medium,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing[6],
+    marginHorizontal: theme.spacing[4],
+    width: width - 32,
+    ...theme.shadows.xl,
+  },
+  modalTitle: {
+    fontSize: theme.typography.xl,
+    fontWeight: theme.typography.bold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
+  },
+  modalSubtitle: {
+    fontSize: theme.typography.base,
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing[5],
+  },
+  inputContainer: {
+    marginBottom: theme.spacing[4],
+  },
+  inputLabel: {
+    fontSize: theme.typography.sm,
+    fontWeight: theme.typography.medium,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[2],
+  },
+  input: {
+    backgroundColor: theme.colors.gray50,
+    borderRadius: theme.borderRadius.md,
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
+    fontSize: theme.typography.base,
+    color: theme.colors.textPrimary,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: theme.spacing[3],
+    marginTop: theme.spacing[4],
+  },
+  cancelButton: {
+    flex: 1,
+    backgroundColor: theme.colors.gray100,
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
+    alignItems: 'center',
+  },
+  cancelButtonText: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
+  },
+  submitButton: {
+    flex: 1,
+    backgroundColor: theme.colors.primary,
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
+    alignItems: 'center',
+  },
+  submitButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
   },
 });
 
