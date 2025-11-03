@@ -9,13 +9,10 @@ const initializeDatabase = async () => {
     await sequelize.authenticate();
     console.log('Database connection established successfully.');
     
-    // Sync models. Avoid destructive/implicit schema changes in production.
-    // In production, rely on migrations or a one-time manual sync without `alter`/`force`.
-    if (process.env.NODE_ENV === 'production') {
-      await sequelize.sync();
-    } else {
-      await sequelize.sync({ alter: true });
-    }
+    // Sync models. By default, avoid altering schemas in production.
+    // To roll out additive columns (like productCategory), enable ALTER via env flag.
+    const shouldAlter = process.env.SEQUELIZE_ALTER === 'true' || process.env.NODE_ENV !== 'production';
+    await sequelize.sync({ alter: shouldAlter });
     console.log('Database models synchronized.');
     
     // Create default users only in development by default.
