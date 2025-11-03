@@ -11,6 +11,7 @@ import {
   Modal,
   TextInput
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, storage } from '../services/api';
@@ -24,6 +25,8 @@ interface ScanEntry {
   foodName?: string;
   timestamp: string;
   scanResult: any;
+  productCategory?: 'Biscuit' | 'Snack' | 'Beverage' | string;
+  school?: string | null;
 }
 
 const HistoryScreen: React.FC = () => {
@@ -39,6 +42,11 @@ const HistoryScreen: React.FC = () => {
   const [editingItem, setEditingItem] = useState<ScanEntry | null>(null);
   const [editedName, setEditedName] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [sortBy, setSortBy] = useState<'alpha-asc' | 'alpha-desc' | 'date-new' | 'date-old' | 'category'>('date-new');
+  const [filterGreen, setFilterGreen] = useState(true);
+  const [filterYellow, setFilterYellow] = useState(true);
+  const [filterRed, setFilterRed] = useState(true);
+  const [selectedSchool, setSelectedSchool] = useState<string>('All');
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -245,22 +253,26 @@ const HistoryScreen: React.FC = () => {
               <Text style={styles.foodName}>{item.foodName || 'Unknown Food'}</Text>
               <Text style={styles.timestamp}>{formatDate(item.timestamp)}</Text>
             </View>
-            <View style={[
-              styles.complianceBadge,
-              { backgroundColor: getComplianceColor(category) }
-            ]}>
-              <Text style={styles.complianceText}>
-                {getComplianceEmoji(category)} {category}
-              </Text>
+            <View style={styles.rightSide}>
+              <View style={[
+                styles.complianceBadge,
+                { backgroundColor: getComplianceColor(category) }
+              ]}>
+                <Text style={styles.complianceText}>
+                  {getComplianceEmoji(category)} {category}
+                </Text>
+              </View>
+              {!isSelectionMode && (
+                <TouchableOpacity
+                  style={styles.renameIconButton}
+                  onPress={() => openEditModal(item)}
+                  accessibilityLabel="Rename"
+                >
+                  <Icon name="create-outline" size={18} color={theme.colors.textPrimary} />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
-          {!isSelectionMode && (
-            <View style={styles.rowActions}>
-              <TouchableOpacity style={styles.renameButton} onPress={() => openEditModal(item)}>
-                <Text style={styles.renameButtonText}>✏️ Rename</Text>
-              </TouchableOpacity>
-            </View>
-          )}
           
           <View style={styles.nutritionInfo}>
             <View style={styles.nutritionRow}>
@@ -292,6 +304,55 @@ const HistoryScreen: React.FC = () => {
       </TouchableOpacity>
     );
   };
+
+  // Derived lists: filtering by school and color, sorting, and grouping by product category
+  const filtered = (history || []).filter((h) => {
+    const scanData = h.scanResult || h;
+    const color = scanData.category;
+    if (selectedSchool !== 'All' && (h.school || '') !== selectedSchool) return false;
+    if (color === 'GREEN' && !filterGreen) return false;
+    if (color === 'YELLOW' && !filterYellow) return false;
+    if (color === 'RED' && !filterRed) return false;
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    const aName = (a.foodName || '').toLowerCase();
+    const bName = (b.foodName || '').toLowerCase();
+    const aDate = new Date(a.timestamp).getTime();
+    const bDate = new Date(b.timestamp).getTime();
+    const aCat = (a.productCategory || '').toString();
+    const bCat = (b.productCategory || '').toString();
+    switch (sortBy) {
+      case 'alpha-asc':
+        return aName.localeCompare(bName);
+      case 'alpha-desc':
+        return bName.localeCompare(aName);
+      case 'date-old':
+        return aDate - bDate;
+      case 'category':
+        return aCat.localeCompare(bCat) || bDate - aDate;
+      case 'date-new':
+      default:
+        return bDate - aDate;
+    }
+  });
+
+  const categories: Array<'Biscuit' | 'Snack' | 'Beverage'> = ['Biscuit', 'Snack', 'Beverage'];
+  const grouped: Record<string, ScanEntry[]> = {
+    Biscuit: [],
+    Snack: [],
+    Beverage: [],
+  };
+  sorted.forEach((item) => {
+    const cat = (item.productCategory as any) || 'Snack';
+    if (grouped[cat]) grouped[cat].push(item);
+    else {
+      // ignore unknowns from main columns for now
+    }
+  });
+
+  const uniqueSchools = ['All', ...Array.from(new Set((history || []).map(h => h.school).filter(Boolean))) as string[]];
 
   if (loading) {
     return (
@@ -358,7 +419,69 @@ const HistoryScreen: React.FC = () => {
         </View>
       )}
 
-      {history.length === 0 ? (
+      {/* Controls: Sorting, Color filters, School filter */}
+      <View style={[styles.selectionActions, { borderBottomWidth: 0, paddingTop: 0 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Sort</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[
+              { key: 'date-new', label: 'Newest' },
+              { key: 'date-old', label: 'Oldest' },
+              { key: 'alpha-asc', label: 'A–Z' },
+              { key: 'alpha-desc', label: 'Z–A' },
+              { key: 'category', label: 'Category' },
+            ].map((opt: any) => (
+              <TouchableOpacity
+                key={opt.key}
+                onPress={() => setSortBy(opt.key)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: theme.borderRadius.md,
+                  backgroundColor: sortBy === opt.key ? theme.colors.primary : theme.colors.gray100,
+                }}
+              >
+                <Text style={{ color: sortBy === opt.key ? theme.colors.white : theme.colors.textPrimary }}>{opt.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+        <View style={{ width: 1, backgroundColor: theme.colors.borderLight, marginHorizontal: 12 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Filter by Color</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity onPress={() => setFilterGreen(!filterGreen)} style={[styles.filterChip, { backgroundColor: filterGreen ? '#22c55e' : theme.colors.gray100 }]}>
+              <Text style={{ color: filterGreen ? '#fff' : theme.colors.textPrimary }}>🟢 Green</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setFilterYellow(!filterYellow)} style={[styles.filterChip, { backgroundColor: filterYellow ? '#eab308' : theme.colors.gray100 }]}>
+              <Text style={{ color: filterYellow ? '#fff' : theme.colors.textPrimary }}>🟡 Yellow</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setFilterRed(!filterRed)} style={[styles.filterChip, { backgroundColor: filterRed ? '#ef4444' : theme.colors.gray100 }]}>
+              <Text style={{ color: filterRed ? '#fff' : theme.colors.textPrimary }}>🔴 Red</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      {(user?.role === 'superadmin' || user?.role === 'anonymous') && (
+        <View style={{ paddingHorizontal: theme.spacing[6], paddingBottom: theme.spacing[4] }}>
+          <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Filter by School</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {uniqueSchools.map((s) => (
+              <TouchableOpacity key={s} onPress={() => setSelectedSchool(s)} style={{
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: theme.borderRadius.md,
+                backgroundColor: selectedSchool === s ? theme.colors.primary : theme.colors.gray100,
+              }}>
+                <Text style={{ color: selectedSchool === s ? theme.colors.white : theme.colors.textPrimary }}>{s}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {sorted.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyIcon}>📜</Text>
           <Text style={styles.emptyTitle}>{t('noScanHistory')}</Text>
@@ -367,13 +490,24 @@ const HistoryScreen: React.FC = () => {
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={history}
-          keyExtractor={(item, idx) => item.id?.toString() || item.timestamp}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-        />
+        <View style={{ paddingHorizontal: theme.spacing[6], paddingTop: theme.spacing[4], paddingBottom: theme.spacing[8] }}>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {categories.map((cat) => (
+              <View key={cat} style={{ flex: 1 }}>
+                <Text style={{ fontWeight: theme.typography.semibold, color: theme.colors.textPrimary, marginBottom: 8 }}>{cat}</Text>
+                {grouped[cat].length === 0 ? (
+                  <Text style={{ color: theme.colors.textSecondary, fontSize: theme.typography.sm }}>No items</Text>
+                ) : (
+                  grouped[cat].map((entry) => (
+                    <View key={entry.id?.toString() || entry.timestamp} style={{ marginBottom: theme.spacing[4] }}>
+                      {renderItem({ item: entry } as any)}
+                    </View>
+                  ))
+                )}
+              </View>
+            ))}
+          </View>
+        </View>
       )}
 
       {/* Edit Name Modal */}
@@ -624,23 +758,20 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontWeight: theme.typography.semibold,
   },
-  rowActions: {
+  rightSide: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginBottom: theme.spacing[2],
+    alignItems: 'center',
+    gap: theme.spacing[2],
   },
-  renameButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: theme.colors.gray100,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[2],
+  renameIconButton: {
+    paddingHorizontal: theme.spacing[2],
+    paddingVertical: theme.spacing[1],
     borderRadius: theme.borderRadius.md,
-    marginBottom: theme.spacing[2],
+    backgroundColor: theme.colors.gray100,
+    marginLeft: theme.spacing[2],
   },
-  renameButtonText: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.typography.sm,
-    fontWeight: theme.typography.medium,
+  renameIconText: {
+    fontSize: theme.typography.base,
   },
   modalOverlay: {
     flex: 1,
@@ -714,6 +845,12 @@ const styles = StyleSheet.create({
     color: theme.colors.white,
     fontSize: theme.typography.base,
     fontWeight: theme.typography.medium,
+  },
+  filterChip: {
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+    borderRadius: theme.borderRadius.md,
+    backgroundColor: theme.colors.gray100,
   },
 });
 

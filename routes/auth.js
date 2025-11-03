@@ -381,7 +381,7 @@ router.get('/map/schools', authenticateToken, async (req, res) => {
 router.patch('/history/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
-    const { foodName } = req.body;
+    const { foodName, productCategory } = req.body;
     const entry = await ScanHistory.findByPk(id);
     if (!entry) return res.status(404).json({ error: 'Entry not found' });
     // Only allow if superadmin, or admin and owns the school
@@ -391,7 +391,12 @@ router.patch('/history/:id', authenticateToken, async (req, res) => {
     ) {
       return res.status(403).json({ error: 'Forbidden' });
     }
-    entry.foodName = foodName;
+    if (typeof foodName === 'string') {
+      entry.foodName = foodName;
+    }
+    if (typeof productCategory === 'string') {
+      entry.productCategory = productCategory;
+    }
     await entry.save();
     res.json({ success: true, entry });
   } catch (err) {

@@ -88,6 +88,11 @@ const AppNavigator: React.FC = () => {
         {isSuperadmin ? (
           <>
             <Tab.Screen 
+              name="History" 
+              component={HistoryScreen}
+              options={{ tabBarLabel: 'History' }}
+            />
+            <Tab.Screen 
               name="Schools" 
               component={SchoolsScreen}
             options={{ tabBarLabel: 'Schools' }}
@@ -105,11 +110,13 @@ const AppNavigator: React.FC = () => {
             options={{ tabBarLabel: 'History' }}
           />
         )}
-        <Tab.Screen 
-          name="Scan" 
-          component={ScanScreen}
-          options={{ tabBarLabel: 'Scan' }}
-        />
+        {!isSuperadmin && (
+          <Tab.Screen 
+            name="Scan" 
+            component={ScanScreen}
+            options={{ tabBarLabel: 'Scan' }}
+          />
+        )}
         {(isSuperadmin || isGuest) && (
           <Tab.Screen 
             name="Map" 

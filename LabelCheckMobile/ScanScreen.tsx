@@ -42,6 +42,7 @@ export default function ScanScreen() {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [productName, setProductName] = useState('');
+  const [productCategory, setProductCategory] = useState<'Biscuit' | 'Snack' | 'Beverage' | ''>('');
   const { user } = useAuth();
   const { t } = useLanguage();
 
@@ -113,21 +114,8 @@ export default function ScanScreen() {
     try {
       const data = await scanAPI.scanImage(photoUri);
       setResult(data);
-      // Ensure no history persists until user explicitly saves (Option A)
-      if (user && user.role !== 'anonymous') {
-        // Authenticated: cleanup any auto-saved unnamed backend entry
-        try {
-          const history = await scanAPI.getHistory();
-          if (history && history.length > 0) {
-            const latest = history[0];
-            if (!latest.foodName) {
-              await scanAPI.deleteHistoryBulk([latest.id]);
-            }
-          }
-        } catch (cleanupErr) {
-          console.warn('Post-scan cleanup of auto-saved history failed:', cleanupErr);
-        }
-      } else {
+      // Guests: ensure there are no unnamed local entries lingering
+      if (!user || user.role === 'anonymous') {
         // Guest: ensure there are no unnamed local entries lingering
         try {
           const guestHistory = await storage.getGuestHistory();
@@ -231,15 +219,25 @@ export default function ScanScreen() {
       Alert.alert(t('productNameRequired'), t('pleaseEnterFoodName'));
       return;
     }
+    if (!productCategory) {
+      Alert.alert('Validation', 'Please select a product category.');
+      return;
+    }
     try {
       if (user && user.role !== 'anonymous') {
-        // Explicitly save result now with provided name
+        // Rename the most recent unnamed entry created by the scan
         try {
-          await scanAPI.saveResult(result, productName.trim());
+          const history = await scanAPI.getHistory();
+          if (history && history.length > 0) {
+            const latest = history[0];
+            await scanAPI.updateFoodName(latest.id, productName.trim(), productCategory);
+          } else {
+            throw new Error('No recent history entry found');
+          }
           Alert.alert('Success', 'Scan result saved to history.');
         } catch (err) {
-          console.error('Error in scanAPI.saveResult:', err);
-          Alert.alert('Error', t('failedToSave'));
+          console.error('Error saving scan name:', err);
+          Alert.alert('Error', 'Save failed. Please try again. If this continues, contact support.');
           return;
         }
       } else {
@@ -249,6 +247,7 @@ export default function ScanScreen() {
           const newEntry = {
             ...result,
             foodName: productName.trim(),
+            productCategory,
             timestamp: new Date().toISOString(),
           };
           await storage.saveGuestHistory([newEntry, ...(prev || [])]);
@@ -260,6 +259,7 @@ export default function ScanScreen() {
       }
       setShowSaveModal(false);
       setProductName('');
+      setProductCategory('');
       // Clear the scan screen after successful save
       setPhotoUri(null);
       setResult(null);
@@ -267,15 +267,28 @@ export default function ScanScreen() {
       setMissingFields([]);
     } catch (error) {
       console.error('Save error:', error);
-      Alert.alert('Error', t('failedToSave'));
+      Alert.alert('Error', 'Save failed. Please try again. If this continues, contact support.');
     }
   };
 
-  // Cancel save handler: simply close modal, do not alter history (Option A)
+  // Cancel save handler: close modal; for authenticated users, remove latest unnamed entry
   const handleCancelSave = async () => {
     try {
       setShowSaveModal(false);
       setProductName('');
+      if (user && user.role !== 'anonymous') {
+        try {
+          const history = await scanAPI.getHistory();
+          if (history && history.length > 0) {
+            const latest = history[0];
+            if (!latest.foodName) {
+              await scanAPI.deleteHistoryBulk([latest.id]);
+            }
+          }
+        } catch (e) {
+          // Silent fail; not critical
+        }
+      }
     } catch (e) {
       // no-op
     }
@@ -465,6 +478,26 @@ export default function ScanScreen() {
                 onChangeText={setProductName}
                 placeholder="e.g., Chips Ahoy Cookies"
               />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Product Category</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {(['Biscuit','Snack','Beverage'] as const).map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setProductCategory(cat)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: theme.borderRadius.md,
+                      backgroundColor: productCategory === cat ? theme.colors.primary : theme.colors.gray100,
+                    }}
+                  >
+                    <Text style={{ color: productCategory === cat ? theme.colors.white : theme.colors.textPrimary }}>{cat}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
             
             <View style={styles.modalButtons}>

@@ -122,8 +122,10 @@ export const scanAPI = {
     });
     return response.data;
   },
-  updateFoodName: async (id, foodName) => {
-    const response = await api.patch(`/auth/history/${id}`, { foodName });
+  updateFoodName: async (id, foodName, productCategory) => {
+    const payload = { foodName };
+    if (productCategory) payload.productCategory = productCategory;
+    const response = await api.patch(`/auth/history/${id}`, payload);
     return response.data;
   },
   
