@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useAuth } from '../contexts/AuthContext';
+import { authAPI } from '../services/api';
 import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, storage } from '../services/api';
 import { useIsFocused } from '@react-navigation/native';
@@ -47,6 +48,9 @@ const HistoryScreen: React.FC = () => {
   const [filterYellow, setFilterYellow] = useState(true);
   const [filterRed, setFilterRed] = useState(true);
   const [selectedSchool, setSelectedSchool] = useState<string>('All');
+  const [showSortDropdown, setShowSortDropdown] = useState(false);
+  const [showSchoolDropdown, setShowSchoolDropdown] = useState(false);
+  const [schoolOptions, setSchoolOptions] = useState<string[]>(['All']);
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -69,6 +73,26 @@ const HistoryScreen: React.FC = () => {
     };
     if (isFocused) fetchHistory();
   }, [user, isFocused]);
+
+  // Load school options for dropdown (superadmin/guest) from API, not from history
+  useEffect(() => {
+    const loadSchools = async () => {
+      try {
+        if (user?.role === 'superadmin' || user?.role === 'anonymous') {
+          const schools = await authAPI.getSchools();
+          const names = Array.from(new Set((schools || []).map((s: any) => s.school).filter(Boolean)));
+          setSchoolOptions(['All', ...names]);
+        } else if (user?.role === 'admin' && user.school) {
+          setSchoolOptions(['All', user.school]);
+        } else {
+          setSchoolOptions(['All']);
+        }
+      } catch (e) {
+        setSchoolOptions(['All']);
+      }
+    };
+    loadSchools();
+  }, [user]);
 
   // Reset selection when leaving selection mode
   useEffect(() => {
@@ -352,7 +376,7 @@ const HistoryScreen: React.FC = () => {
     }
   });
 
-  const uniqueSchools = ['All', ...Array.from(new Set((history || []).map(h => h.school).filter(Boolean))) as string[]];
+  // Dropdown options come from API-loaded `schoolOptions`
 
   if (loading) {
     return (
@@ -419,67 +443,114 @@ const HistoryScreen: React.FC = () => {
         </View>
       )}
 
-      {/* Controls: Sorting, Color filters, School filter */}
-      <View style={[styles.selectionActions, { borderBottomWidth: 0, paddingTop: 0 }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Sort</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {/* Controls row 1: Sort + School as dropdowns */}
+      <View style={{ paddingHorizontal: theme.spacing[6], paddingTop: theme.spacing[2] }}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Sort</Text>
+            <TouchableOpacity
+              onPress={() => setShowSortDropdown(true)}
+              style={styles.dropdownButton}
+            >
+              <Text style={styles.dropdownButtonText}>
+                {({
+                  'date-new': 'Newest',
+                  'date-old': 'Oldest',
+                  'alpha-asc': 'A–Z',
+                  'alpha-desc': 'Z–A',
+                  'category': 'Category',
+                } as any)[sortBy]}
+              </Text>
+              <Icon name="chevron-down" size={16} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          {(user?.role === 'superadmin' || user?.role === 'anonymous') && (
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Filter by School</Text>
+              <TouchableOpacity
+                onPress={() => setShowSchoolDropdown(true)}
+                style={styles.dropdownButton}
+              >
+                <Text style={styles.dropdownButtonText}>{selectedSchool}</Text>
+                <Icon name="chevron-down" size={16} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* Controls row 2: Filter by Color with checkboxes */}
+      <View style={{ paddingHorizontal: theme.spacing[6], paddingVertical: theme.spacing[4] }}>
+        <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Filter by Color</Text>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <TouchableOpacity onPress={() => setFilterGreen(!filterGreen)} style={styles.checkboxRow}>
+            <View style={[styles.checkboxBox, filterGreen && styles.checkboxBoxChecked]}>
+              {filterGreen && <Text style={styles.checkboxCheck}>✓</Text>}
+            </View>
+            <Text style={styles.checkboxLabel}>🟢 Green</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setFilterYellow(!filterYellow)} style={styles.checkboxRow}>
+            <View style={[styles.checkboxBox, filterYellow && styles.checkboxBoxChecked]}>
+              {filterYellow && <Text style={styles.checkboxCheck}>✓</Text>}
+            </View>
+            <Text style={styles.checkboxLabel}>🟡 Yellow</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setFilterRed(!filterRed)} style={styles.checkboxRow}>
+            <View style={[styles.checkboxBox, filterRed && styles.checkboxBoxChecked]}>
+              {filterRed && <Text style={styles.checkboxCheck}>✓</Text>}
+            </View>
+            <Text style={styles.checkboxLabel}>🔴 Red</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Sort dropdown modal */}
+      <Modal visible={showSortDropdown} animationType="fade" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { paddingVertical: 0, paddingHorizontal: 0, width: width - 80 }]}> 
             {[
               { key: 'date-new', label: 'Newest' },
               { key: 'date-old', label: 'Oldest' },
               { key: 'alpha-asc', label: 'A–Z' },
               { key: 'alpha-desc', label: 'Z–A' },
               { key: 'category', label: 'Category' },
-            ].map((opt: any) => (
+            ].map((opt: any, idx: number) => (
               <TouchableOpacity
                 key={opt.key}
-                onPress={() => setSortBy(opt.key)}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: theme.borderRadius.md,
-                  backgroundColor: sortBy === opt.key ? theme.colors.primary : theme.colors.gray100,
-                }}
+                style={[styles.dropdownItem, idx > 0 && styles.dropdownItemDivider]}
+                onPress={() => { setSortBy(opt.key); setShowSortDropdown(false); }}
               >
-                <Text style={{ color: sortBy === opt.key ? theme.colors.white : theme.colors.textPrimary }}>{opt.label}</Text>
+                <Text style={styles.dropdownItemText}>{opt.label}</Text>
+                {sortBy === opt.key && <Icon name="checkmark" size={16} color={theme.colors.primary} />}
               </TouchableOpacity>
             ))}
-          </View>
-        </View>
-        <View style={{ width: 1, backgroundColor: theme.colors.borderLight, marginHorizontal: 12 }} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Filter by Color</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity onPress={() => setFilterGreen(!filterGreen)} style={[styles.filterChip, { backgroundColor: filterGreen ? '#22c55e' : theme.colors.gray100 }]}>
-              <Text style={{ color: filterGreen ? '#fff' : theme.colors.textPrimary }}>🟢 Green</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setFilterYellow(!filterYellow)} style={[styles.filterChip, { backgroundColor: filterYellow ? '#eab308' : theme.colors.gray100 }]}>
-              <Text style={{ color: filterYellow ? '#fff' : theme.colors.textPrimary }}>🟡 Yellow</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setFilterRed(!filterRed)} style={[styles.filterChip, { backgroundColor: filterRed ? '#ef4444' : theme.colors.gray100 }]}>
-              <Text style={{ color: filterRed ? '#fff' : theme.colors.textPrimary }}>🔴 Red</Text>
+            <TouchableOpacity style={[styles.dropdownItem, styles.dropdownCancel]} onPress={() => setShowSortDropdown(false)}>
+              <Text style={styles.dropdownCancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </Modal>
 
-      {(user?.role === 'superadmin' || user?.role === 'anonymous') && (
-        <View style={{ paddingHorizontal: theme.spacing[6], paddingBottom: theme.spacing[4] }}>
-          <Text style={{ color: theme.colors.textSecondary, marginBottom: 6 }}>Filter by School</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {uniqueSchools.map((s) => (
-              <TouchableOpacity key={s} onPress={() => setSelectedSchool(s)} style={{
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: theme.borderRadius.md,
-                backgroundColor: selectedSchool === s ? theme.colors.primary : theme.colors.gray100,
-              }}>
-                <Text style={{ color: selectedSchool === s ? theme.colors.white : theme.colors.textPrimary }}>{s}</Text>
+      {/* School dropdown modal */}
+      <Modal visible={showSchoolDropdown} animationType="fade" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { paddingVertical: 0, paddingHorizontal: 0, width: width - 80 }]}> 
+            {schoolOptions.map((s, idx) => (
+              <TouchableOpacity
+                key={s}
+                style={[styles.dropdownItem, idx > 0 && styles.dropdownItemDivider]}
+                onPress={() => { setSelectedSchool(s); setShowSchoolDropdown(false); }}
+              >
+                <Text style={styles.dropdownItemText}>{s}</Text>
+                {selectedSchool === s && <Icon name="checkmark" size={16} color={theme.colors.primary} />}
               </TouchableOpacity>
             ))}
+            <TouchableOpacity style={[styles.dropdownItem, styles.dropdownCancel]} onPress={() => setShowSchoolDropdown(false)}>
+              <Text style={styles.dropdownCancelText}>Cancel</Text>
+            </TouchableOpacity>
           </View>
         </View>
-      )}
+      </Modal>
 
       {sorted.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -851,6 +922,68 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing[2],
     borderRadius: theme.borderRadius.md,
     backgroundColor: theme.colors.gray100,
+  },
+  dropdownButton: {
+    backgroundColor: theme.colors.white,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius.md,
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dropdownButtonText: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.typography.base,
+  },
+  dropdownItem: {
+    paddingHorizontal: theme.spacing[5],
+    paddingVertical: theme.spacing[4],
+    backgroundColor: theme.colors.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dropdownItemDivider: {
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderLight,
+  },
+  dropdownCancel: {
+    backgroundColor: theme.colors.gray50,
+  },
+  dropdownCancelText: {
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.medium,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[2],
+  },
+  checkboxBox: {
+    width: 20,
+    height: 20,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.white,
+  },
+  checkboxBoxChecked: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  checkboxCheck: {
+    color: theme.colors.white,
+    fontSize: theme.typography.sm,
+    lineHeight: theme.typography.sm,
+  },
+  checkboxLabel: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.typography.base,
   },
 });
 

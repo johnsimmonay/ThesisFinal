@@ -125,8 +125,17 @@ export const scanAPI = {
   updateFoodName: async (id, foodName, productCategory) => {
     const payload = { foodName };
     if (productCategory) payload.productCategory = productCategory;
-    const response = await api.patch(`/auth/history/${id}`, payload);
-    return response.data;
+    try {
+      const response = await api.patch(`/auth/history/${id}`, payload);
+      return response.data;
+    } catch (err) {
+      // Fallback: if server doesn't support productCategory yet, retry with only foodName
+      if (productCategory) {
+        const response = await api.patch(`/auth/history/${id}`, { foodName });
+        return response.data;
+      }
+      throw err;
+    }
   },
   
   deleteHistoryBulk: async (ids) => {

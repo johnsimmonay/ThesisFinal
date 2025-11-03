@@ -57,21 +57,16 @@ const MapScreen: React.FC = () => {
       // Try to load from API first
       try {
         const data = await authAPI.getMapSchools();
-        console.log('API data loaded:', data.length, 'schools');
-        setSchools(data);
-        // If no schools with coordinates, fallback to sample below
-        const withCoords = (data || []).filter((s: any) => s.coordinates);
-        if (!withCoords.length) {
-          throw new Error('No schools with coordinates from API');
-        }
-        // Center to default region on successful load
+        console.log('API data loaded:', (data || []).length, 'schools');
+        setSchools(data || []);
+        // Center to default region on successful load (even if no coords, we will show empty state)
         setMapRegion(defaultRegion);
         return;
       } catch (apiError) {
-        console.log('API not available or returned no coords, using sample data');
+        console.log('API error while loading map data:', apiError?.message || apiError);
       }
 
-      // Fallback to sample data if API fails
+      // If API call fails entirely (network/server), show an informative empty state instead of sample data
       const sampleSchools: SchoolData[] = [
         {
           school: 'Manila Science High School',
@@ -105,8 +100,10 @@ const MapScreen: React.FC = () => {
         },
       ];
 
-      console.log('Sample data loaded:', sampleSchools.length, 'schools');
-      setSchools(sampleSchools);
+      // Note: We will no longer auto-fallback to sample data by default to avoid masking misconfiguration.
+      // Uncomment below to enable sample fallback.
+      // setSchools(sampleSchools);
+      setSchools([]);
       setMapRegion(defaultRegion);
     } catch (error: any) {
       console.error('Error loading map data:', error);
