@@ -114,3 +114,5 @@ processed/
 
 EVALUATION/
 backup/
+
+package-lock.json

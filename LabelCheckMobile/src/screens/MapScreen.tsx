@@ -63,7 +63,8 @@ const MapScreen: React.FC = () => {
         setMapRegion(defaultRegion);
         return;
       } catch (apiError) {
-        console.log('API error while loading map data:', apiError?.message || apiError);
+        const errorMessage = apiError instanceof Error ? apiError.message : String(apiError);
+        console.log('API error while loading map data:', errorMessage);
       }
 
       // If API call fails entirely (network/server), show an informative empty state instead of sample data
