@@ -349,16 +349,31 @@ router.get('/map/schools', authenticateToken, async (req, res) => {
         }
 
         // Parse location string to get coordinates
+        // Expected format: "latitude, longitude" (e.g., "14.5995, 120.9842")
         let coordinates = null;
         if (school.location) {
           try {
-            const [lat, lng] = school.location.split(',').map(coord => parseFloat(coord.trim()));
-            if (!isNaN(lat) && !isNaN(lng)) {
-              coordinates = { latitude: lat, longitude: lng };
+            const parts = school.location.split(',').map(coord => coord.trim());
+            if (parts.length >= 2) {
+              const lat = parseFloat(parts[0]);
+              const lng = parseFloat(parts[1]);
+              
+              // Validate coordinates are valid numbers and within valid ranges
+              if (!isNaN(lat) && !isNaN(lng) && 
+                  lat >= -90 && lat <= 90 && 
+                  lng >= -180 && lng <= 180) {
+                coordinates = { latitude: lat, longitude: lng };
+              } else {
+                console.warn(`Invalid coordinates for school ${school.school}: lat=${lat}, lng=${lng}`);
+              }
+            } else {
+              console.warn(`Location format invalid for school ${school.school}: "${school.location}" (expected "lat, lng")`);
             }
           } catch (error) {
             console.error(`Error parsing location for school ${school.school}:`, error);
           }
+        } else {
+          console.warn(`School ${school.school} has no location data`);
         }
 
         return {
