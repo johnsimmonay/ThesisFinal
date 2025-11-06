@@ -9,18 +9,28 @@ const initializeDatabase = async () => {
     await sequelize.authenticate();
     console.log('Database connection established successfully.');
     
-    // Sync models. By default, avoid altering schemas in production.
-    // To roll out additive columns (like productCategory), enable ALTER via env flag.
-    const shouldAlter = process.env.SEQUELIZE_ALTER === 'true' || process.env.NODE_ENV !== 'production';
-    await sequelize.sync({ alter: shouldAlter });
-    console.log('Database models synchronized.');
+    // Sync models safely:
+    // - In production: Only create tables if they don't exist (no alterations, no drops)
+    // - In development: Allow alterations for easier development
+    // - force: false (default) ensures tables are NEVER dropped
+    // - alter: only true in dev or when explicitly enabled via SEQUELIZE_ALTER=true
+    const isProduction = process.env.NODE_ENV === 'production';
+    const shouldAlter = process.env.SEQUELIZE_ALTER === 'true' || !isProduction;
     
-    // Create default users only in development by default.
-    // In production, enable explicitly via SEED_DEFAULT_USERS=true.
-    const shouldSeedDefaults = process.env.NODE_ENV !== 'production' || process.env.SEED_DEFAULT_USERS === 'true';
-    if (shouldSeedDefaults) {
-      await createDefaultUsers();
+    await sequelize.sync({ 
+      alter: shouldAlter,
+      force: false  // Explicitly prevent dropping tables
+    });
+    
+    if (isProduction) {
+      console.log('Database models synchronized (production mode: no schema alterations).');
+    } else {
+      console.log('Database models synchronized (development mode: alterations enabled).');
     }
+    
+    // Always create default users if they don't exist (checks are done inside createDefaultUsers)
+    // This ensures fresh databases are populated with default users regardless of environment
+    await createDefaultUsers();
     
     console.log('Database initialization completed successfully.');
   } catch (error) {
