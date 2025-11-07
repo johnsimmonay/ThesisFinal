@@ -1,9 +1,9 @@
 import React from 'react';
-import { createStackNavigator } from '@react-navigation/stack';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import SchoolsScreen from '../screens/SchoolsScreen';
 import SchoolDetailsScreen from '../screens/SchoolDetailsScreen';
 
-const Stack = createStackNavigator();
+const Stack = createNativeStackNavigator();
 
 const SchoolsStack: React.FC = () => {
   return (
