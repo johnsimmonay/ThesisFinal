@@ -530,15 +530,18 @@ router.get('/export', authenticateToken, async (req, res) => {
         }
 
         // Extract nutrient values
+        // Note: Field names match the scan result structure (totalCarb, satFat, not totalCarbohydrates, saturatedFat)
         const nutrients = [];
         if (scanResult.servingSize) nutrients.push(`Serving Size: ${scanResult.servingSize}`);
         if (scanResult.calories !== undefined) nutrients.push(`Calories: ${scanResult.calories}`);
         if (scanResult.totalFat !== undefined) nutrients.push(`Total Fat: ${scanResult.totalFat}g`);
-        if (scanResult.saturatedFat !== undefined) nutrients.push(`Saturated Fat: ${scanResult.saturatedFat}g`);
-        if (scanResult.transFat !== undefined) nutrients.push(`Trans Fat: ${scanResult.transFat}g`);
+        // Use satFat (not saturatedFat) - this is the actual field name in scan results
+        if (scanResult.satFat !== undefined && scanResult.satFat !== null) nutrients.push(`Saturated Fat: ${scanResult.satFat}g`);
+        if (scanResult.transFat !== undefined && scanResult.transFat !== null) nutrients.push(`Trans Fat: ${scanResult.transFat}g`);
         if (scanResult.cholesterol !== undefined) nutrients.push(`Cholesterol: ${scanResult.cholesterol}mg`);
-        if (scanResult.sodium !== undefined) nutrients.push(`Sodium: ${scanResult.sodium}mg`);
-        if (scanResult.totalCarbohydrates !== undefined) nutrients.push(`Total Carbohydrates: ${scanResult.totalCarbohydrates}g`);
+        if (scanResult.sodium !== undefined && scanResult.sodium !== null) nutrients.push(`Sodium: ${scanResult.sodium}mg`);
+        // Use totalCarb (not totalCarbohydrates) - this is the actual field name in scan results
+        if (scanResult.totalCarb !== undefined && scanResult.totalCarb !== null) nutrients.push(`Total Carbohydrates: ${scanResult.totalCarb}g`);
         if (scanResult.dietaryFiber !== undefined) nutrients.push(`Dietary Fiber: ${scanResult.dietaryFiber}g`);
         if (scanResult.sugars !== undefined) nutrients.push(`Sugars: ${scanResult.sugars}g`);
         if (scanResult.protein !== undefined) nutrients.push(`Protein: ${scanResult.protein}g`);

@@ -10,6 +10,7 @@ import {
   Modal,
   ActivityIndicator,
   FlatList,
+  Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,7 +18,6 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { theme } from '../styles/theme';
 import { authAPI } from '../services/api';
 import RNFS from 'react-native-fs';
-import Share from 'react-native-share';
 
 const MoreScreen: React.FC = () => {
   const { user, logout } = useAuth();
@@ -80,7 +80,7 @@ const MoreScreen: React.FC = () => {
       const schoolsList = await authAPI.getSchools();
       setSchools(schoolsList);
       // Pre-select all schools
-      const allSchoolNames = new Set(schoolsList.map((s: any) => s.school).filter(Boolean));
+      const allSchoolNames = new Set<string>(schoolsList.map((s: any) => s.school).filter((name: any): name is string => Boolean(name)));
       setSelectedSchools(allSchoolNames);
     } catch (error) {
       console.error('Error loading schools:', error);
@@ -138,8 +138,8 @@ const MoreScreen: React.FC = () => {
   const performExport = async (schoolNames: string[] | null = null) => {
     setExporting(true);
     try {
-      // Call export API
-      const arrayBuffer = await authAPI.exportHistory(schoolNames);
+      // Call export API - handle type compatibility
+      const arrayBuffer = await authAPI.exportHistory(schoolNames as any);
       
       // Convert ArrayBuffer to base64
       const base64Data = arrayBufferToBase64(arrayBuffer);
@@ -150,22 +150,53 @@ const MoreScreen: React.FC = () => {
         ? `ScanHistory_${dateStr}.xlsx`
         : `ScanHistory_${user?.school || 'Unknown'}_${dateStr}.xlsx`;
 
+      // Determine save location based on platform
+      // Android: Save to Downloads folder for easy access
+      // iOS: Save to Documents folder
+      let saveDirectory: string;
+      let locationMessage: string;
+      
+      if (Platform.OS === 'android') {
+        // Use DownloadDirectoryPath if available, otherwise use external storage
+        try {
+          saveDirectory = RNFS.DownloadDirectoryPath || '/storage/emulated/0/Download';
+          locationMessage = 'Downloads folder';
+        } catch (e) {
+          // Fallback to DocumentDirectoryPath if Downloads is not accessible
+          saveDirectory = RNFS.DocumentDirectoryPath;
+          locationMessage = 'Documents folder';
+        }
+      } else {
+        // iOS: Use Documents directory
+        saveDirectory = RNFS.DocumentDirectoryPath;
+        locationMessage = 'Documents folder';
+      }
+
+      // Ensure directory exists
+      const dirExists = await RNFS.exists(saveDirectory);
+      if (!dirExists) {
+        await RNFS.mkdir(saveDirectory);
+      }
+
       // Save file
-      const filePath = `${RNFS.DocumentDirectoryPath}/${filename}`;
+      const filePath = `${saveDirectory}/${filename}`;
       await RNFS.writeFile(filePath, base64Data, 'base64');
 
-      // Share the file
-      await Share.open({
-        url: `file://${filePath}`,
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        filename: filename,
-        title: 'Export Scan History',
-        message: 'Scan History Export',
-      });
+      // Verify file exists
+      const fileExists = await RNFS.exists(filePath);
+      if (!fileExists) {
+        throw new Error('File was not created successfully');
+      }
 
-      Alert.alert('Success', 'File exported successfully');
-      setShowExportModal(false);
-      setShowSchoolSelection(false);
+      // Show success message with file location
+      Alert.alert(
+        'Export Successful',
+        `File saved successfully to ${locationMessage}.\n\nFilename: ${filename}`,
+        [{ text: 'OK', onPress: () => {
+          setShowExportModal(false);
+          setShowSchoolSelection(false);
+        }}]
+      );
     } catch (error: any) {
       console.error('Export error:', error);
       Alert.alert('Error', error.message || 'Failed to export data');
