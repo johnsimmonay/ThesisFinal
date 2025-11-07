@@ -91,6 +91,17 @@ export const authAPI = {
     const response = await api.get(`/auth/history?school=${encodeURIComponent(schoolName)}`);
     return response.data;
   },
+  
+  exportHistory: async (schools = null) => {
+    // For superadmin: schools is comma-separated string or array
+    // For admin: schools is null (uses their own school)
+    const params = schools ? { schools: Array.isArray(schools) ? schools.join(',') : schools } : {};
+    const response = await api.get('/auth/export', {
+      params,
+      responseType: 'arraybuffer', // Use arraybuffer for binary data in React Native
+    });
+    return response.data;
+  },
 };
 
 // Scan API calls

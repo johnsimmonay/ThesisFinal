@@ -472,4 +472,132 @@ router.delete('/history/bulk', authenticateToken, async (req, res) => {
   }
 });
 
+// GET /export - export scan history as Excel file
+router.get('/export', authenticateToken, async (req, res) => {
+  try {
+    const XLSX = require('xlsx');
+    const { schools } = req.query; // Comma-separated school names for superadmin
+    
+    let schoolList = [];
+    if (req.user.role === 'superadmin' && schools) {
+      // Parse comma-separated school names
+      schoolList = schools.split(',').map(s => s.trim()).filter(s => s);
+    } else if (req.user.role === 'admin') {
+      // Admin can only export their own school
+      if (!req.user.school) {
+        return res.status(400).json({ error: 'Admin user must have a school assigned' });
+      }
+      schoolList = [req.user.school];
+    } else {
+      return res.status(403).json({ error: 'Forbidden: Export not available for this role' });
+    }
+
+    if (schoolList.length === 0) {
+      return res.status(400).json({ error: 'No schools selected' });
+    }
+
+    // Create a new workbook
+    const workbook = XLSX.utils.book_new();
+
+    // For each school, create a sheet
+    for (const schoolName of schoolList) {
+      // Fetch history for this school
+      const history = await ScanHistory.findAll({
+        where: { school: schoolName },
+        order: [['timestamp', 'DESC']],
+      });
+
+      // Prepare data for Excel
+      const excelData = history.map(entry => {
+        const scanResult = entry.scanResult || {};
+        const productCategory = entry.productCategory || scanResult.productCategory || 'N/A';
+        
+        // Determine color/status from scanResult.category (overall compliance)
+        let colorStatus = 'UNKNOWN';
+        const overallCategory = scanResult.category;
+        if (overallCategory === 'GREEN' || overallCategory === 'YELLOW' || overallCategory === 'RED') {
+          colorStatus = overallCategory;
+        } else {
+          // Fallback: try to infer from individual compliance values
+          const compliance = scanResult.compliance;
+          if (compliance && typeof compliance === 'object') {
+            const greenCount = Object.values(compliance).filter(v => v === true).length;
+            if (greenCount >= 3) colorStatus = 'GREEN';
+            else if (greenCount >= 2) colorStatus = 'YELLOW';
+            else if (greenCount >= 1) colorStatus = 'YELLOW';
+            else colorStatus = 'RED';
+          }
+        }
+
+        // Extract nutrient values
+        const nutrients = [];
+        if (scanResult.servingSize) nutrients.push(`Serving Size: ${scanResult.servingSize}`);
+        if (scanResult.calories !== undefined) nutrients.push(`Calories: ${scanResult.calories}`);
+        if (scanResult.totalFat !== undefined) nutrients.push(`Total Fat: ${scanResult.totalFat}g`);
+        if (scanResult.saturatedFat !== undefined) nutrients.push(`Saturated Fat: ${scanResult.saturatedFat}g`);
+        if (scanResult.transFat !== undefined) nutrients.push(`Trans Fat: ${scanResult.transFat}g`);
+        if (scanResult.cholesterol !== undefined) nutrients.push(`Cholesterol: ${scanResult.cholesterol}mg`);
+        if (scanResult.sodium !== undefined) nutrients.push(`Sodium: ${scanResult.sodium}mg`);
+        if (scanResult.totalCarbohydrates !== undefined) nutrients.push(`Total Carbohydrates: ${scanResult.totalCarbohydrates}g`);
+        if (scanResult.dietaryFiber !== undefined) nutrients.push(`Dietary Fiber: ${scanResult.dietaryFiber}g`);
+        if (scanResult.sugars !== undefined) nutrients.push(`Sugars: ${scanResult.sugars}g`);
+        if (scanResult.protein !== undefined) nutrients.push(`Protein: ${scanResult.protein}g`);
+
+        return {
+          'Date & Time': entry.timestamp ? new Date(entry.timestamp).toLocaleString() : 'N/A',
+          'Product Name': entry.foodName || 'N/A',
+          'Category': productCategory,
+          'Nutrient Values': nutrients.join('; '),
+          'Color/Status': colorStatus,
+        };
+      });
+
+      // If no data, add a row indicating no records
+      if (excelData.length === 0) {
+        excelData.push({
+          'Date & Time': 'N/A',
+          'Product Name': 'No records found',
+          'Category': 'N/A',
+          'Nutrient Values': 'N/A',
+          'Color/Status': 'N/A',
+        });
+      }
+
+      // Create worksheet from data
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+      
+      // Set column widths
+      worksheet['!cols'] = [
+        { wch: 20 }, // Date & Time
+        { wch: 30 }, // Product Name
+        { wch: 15 }, // Category
+        { wch: 50 }, // Nutrient Values
+        { wch: 15 }, // Color/Status
+      ];
+
+      // Add worksheet to workbook with school name as sheet name
+      // Excel sheet names are limited to 31 characters
+      const sheetName = schoolName.length > 31 ? schoolName.substring(0, 31) : schoolName;
+      XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+    }
+
+    // Generate Excel file buffer
+    const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+
+    // Set response headers for file download
+    const dateStr = new Date().toISOString().split('T')[0];
+    const filename = req.user.role === 'superadmin' 
+      ? `ScanHistory_${dateStr}.xlsx`
+      : `ScanHistory_${req.user.school || 'Unknown'}_${dateStr}.xlsx`;
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(excelBuffer);
+
+  } catch (err) {
+    console.error('Export error:', err);
+    res.status(500).json({ error: 'Failed to export data', details: err.message });
+  }
+});
+
 module.exports = router; 

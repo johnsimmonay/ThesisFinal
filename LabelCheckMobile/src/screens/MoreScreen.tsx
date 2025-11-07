@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,28 @@ import {
   Alert,
   Image,
   Modal,
+  ActivityIndicator,
+  FlatList,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { theme } from '../styles/theme';
+import { authAPI } from '../services/api';
+import RNFS from 'react-native-fs';
+import Share from 'react-native-share';
 
 const MoreScreen: React.FC = () => {
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const navigation = useNavigation();
-  const [showSettings, setShowSettings] = React.useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [showSchoolSelection, setShowSchoolSelection] = useState(false);
+  const [schools, setSchools] = useState<any[]>([]);
+  const [selectedSchools, setSelectedSchools] = useState<Set<string>>(new Set());
+  const [exporting, setExporting] = useState(false);
+  const [loadingSchools, setLoadingSchools] = useState(false);
 
   const handleLogout = () => {
     Alert.alert(
@@ -54,6 +65,121 @@ const MoreScreen: React.FC = () => {
       default:
         return role;
     }
+  };
+
+  // Load schools for superadmin
+  useEffect(() => {
+    if (user?.role === 'superadmin' && showSchoolSelection) {
+      loadSchools();
+    }
+  }, [user?.role, showSchoolSelection]);
+
+  const loadSchools = async () => {
+    setLoadingSchools(true);
+    try {
+      const schoolsList = await authAPI.getSchools();
+      setSchools(schoolsList);
+      // Pre-select all schools
+      const allSchoolNames = new Set(schoolsList.map((s: any) => s.school).filter(Boolean));
+      setSelectedSchools(allSchoolNames);
+    } catch (error) {
+      console.error('Error loading schools:', error);
+      Alert.alert('Error', 'Failed to load schools');
+    } finally {
+      setLoadingSchools(false);
+    }
+  };
+
+  const toggleSchoolSelection = (schoolName: string) => {
+    const newSelection = new Set(selectedSchools);
+    if (newSelection.has(schoolName)) {
+      newSelection.delete(schoolName);
+    } else {
+      newSelection.add(schoolName);
+    }
+    setSelectedSchools(newSelection);
+  };
+
+  const handleExport = async () => {
+    if (user?.role === 'superadmin') {
+      // Show school selection modal
+      setShowSchoolSelection(true);
+      setShowExportModal(false);
+    } else if (user?.role === 'admin') {
+      // Direct export for admin
+      await performExport();
+    }
+  };
+
+  // Base64 encoding function for React Native
+  const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    // Simple base64 encoding
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    let result = '';
+    let i = 0;
+    while (i < binary.length) {
+      const a = binary.charCodeAt(i++);
+      const b = i < binary.length ? binary.charCodeAt(i++) : 0;
+      const c = i < binary.length ? binary.charCodeAt(i++) : 0;
+      const bitmap = (a << 16) | (b << 8) | c;
+      result += chars.charAt((bitmap >> 18) & 63);
+      result += chars.charAt((bitmap >> 12) & 63);
+      result += i - 2 < binary.length ? chars.charAt((bitmap >> 6) & 63) : '=';
+      result += i - 1 < binary.length ? chars.charAt(bitmap & 63) : '=';
+    }
+    return result;
+  };
+
+  const performExport = async (schoolNames: string[] | null = null) => {
+    setExporting(true);
+    try {
+      // Call export API
+      const arrayBuffer = await authAPI.exportHistory(schoolNames);
+      
+      // Convert ArrayBuffer to base64
+      const base64Data = arrayBufferToBase64(arrayBuffer);
+
+      // Generate filename
+      const dateStr = new Date().toISOString().split('T')[0];
+      const filename = user?.role === 'superadmin'
+        ? `ScanHistory_${dateStr}.xlsx`
+        : `ScanHistory_${user?.school || 'Unknown'}_${dateStr}.xlsx`;
+
+      // Save file
+      const filePath = `${RNFS.DocumentDirectoryPath}/${filename}`;
+      await RNFS.writeFile(filePath, base64Data, 'base64');
+
+      // Share the file
+      await Share.open({
+        url: `file://${filePath}`,
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        filename: filename,
+        title: 'Export Scan History',
+        message: 'Scan History Export',
+      });
+
+      Alert.alert('Success', 'File exported successfully');
+      setShowExportModal(false);
+      setShowSchoolSelection(false);
+    } catch (error: any) {
+      console.error('Export error:', error);
+      Alert.alert('Error', error.message || 'Failed to export data');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleConfirmExport = () => {
+    if (selectedSchools.size === 0) {
+      Alert.alert('Error', 'Please select at least one school');
+      return;
+    }
+    performExport(Array.from(selectedSchools));
   };
 
   return (
@@ -105,6 +231,23 @@ const MoreScreen: React.FC = () => {
           </View>
           <Text style={styles.actionArrow}>›</Text>
         </TouchableOpacity>
+
+        {(user?.role === 'superadmin' || user?.role === 'admin') && (
+          <TouchableOpacity style={styles.actionCard} onPress={handleExport}>
+            <View style={styles.actionIcon}>
+              <Text style={styles.actionIconText}>📊</Text>
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Export History</Text>
+              <Text style={styles.actionDescription}>
+                {user?.role === 'superadmin' 
+                  ? 'Export scan history for selected schools' 
+                  : 'Export your school\'s scan history'}
+              </Text>
+            </View>
+            <Text style={styles.actionArrow}>›</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Settings Modal */}
@@ -143,6 +286,104 @@ const MoreScreen: React.FC = () => {
                   </Text>
                 </TouchableOpacity>
               </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* School Selection Modal (Superadmin only) */}
+      <Modal
+        visible={showSchoolSelection}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => {
+          setShowSchoolSelection(false);
+          setShowExportModal(false);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.largeModalContent]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Schools to Export</Text>
+              <TouchableOpacity 
+                style={styles.modalClose} 
+                onPress={() => {
+                  setShowSchoolSelection(false);
+                  setShowExportModal(false);
+                }}
+              >
+                <Text style={styles.modalCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalSection}>
+              {loadingSchools ? (
+                <ActivityIndicator size="large" color={theme.colors.primary} />
+              ) : (
+                <>
+                  <View style={styles.schoolSelectionHeader}>
+                    <TouchableOpacity
+                      style={styles.selectAllButton}
+                      onPress={() => {
+                        if (selectedSchools.size === schools.length) {
+                          setSelectedSchools(new Set());
+                        } else {
+                          const allSchoolNames = new Set(schools.map((s: any) => s.school).filter(Boolean));
+                          setSelectedSchools(allSchoolNames);
+                        }
+                      }}
+                    >
+                      <Text style={styles.selectAllText}>
+                        {selectedSchools.size === schools.length ? 'Deselect All' : 'Select All'}
+                      </Text>
+                    </TouchableOpacity>
+                    <Text style={styles.selectedCount}>
+                      {selectedSchools.size} of {schools.length} selected
+                    </Text>
+                  </View>
+
+                  <FlatList
+                    data={schools}
+                    keyExtractor={(item: any) => item.id?.toString() || item.school}
+                    renderItem={({ item }: { item: any }) => {
+                      const isSelected = selectedSchools.has(item.school);
+                      return (
+                        <TouchableOpacity
+                          style={[styles.schoolItem, isSelected && styles.schoolItemSelected]}
+                          onPress={() => toggleSchoolSelection(item.school)}
+                        >
+                          <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
+                            {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                          </View>
+                          <View style={styles.schoolItemContent}>
+                            <Text style={styles.schoolItemName}>{item.school}</Text>
+                            {item.location && (
+                              <Text style={styles.schoolItemLocation}>{item.location}</Text>
+                            )}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    }}
+                    style={styles.schoolList}
+                  />
+
+                  <View style={styles.modalButtons}>
+                    <TouchableOpacity
+                      style={[styles.exportButton, exporting && styles.exportButtonDisabled]}
+                      onPress={handleConfirmExport}
+                      disabled={exporting || selectedSchools.size === 0}
+                    >
+                      {exporting ? (
+                        <ActivityIndicator size="small" color={theme.colors.white} />
+                      ) : (
+                        <Text style={styles.exportButtonText}>
+                          Export ({selectedSchools.size})
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
             </View>
           </View>
         </View>
@@ -421,6 +662,99 @@ const styles = StyleSheet.create({
   },
   langPillTextActive: {
     color: theme.colors.white,
+  },
+  largeModalContent: {
+    maxHeight: '80%',
+  },
+  schoolSelectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: theme.spacing[4],
+  },
+  selectAllButton: {
+    paddingVertical: theme.spacing[2],
+    paddingHorizontal: theme.spacing[4],
+    borderRadius: theme.borderRadius.md,
+    backgroundColor: theme.colors.primary,
+  },
+  selectAllText: {
+    color: theme.colors.white,
+    fontWeight: theme.typography.semibold,
+    fontSize: theme.typography.sm,
+  },
+  selectedCount: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.medium,
+  },
+  schoolList: {
+    maxHeight: 300,
+    marginBottom: theme.spacing[4],
+  },
+  schoolItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: theme.spacing[3],
+    marginBottom: theme.spacing[2],
+    borderRadius: theme.borderRadius.md,
+    backgroundColor: theme.colors.gray100,
+  },
+  schoolItemSelected: {
+    backgroundColor: theme.colors.primaryLight,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: theme.colors.borderLight,
+    marginRight: theme.spacing[3],
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxSelected: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  checkmark: {
+    color: theme.colors.white,
+    fontSize: 16,
+    fontWeight: theme.typography.bold,
+  },
+  schoolItemContent: {
+    flex: 1,
+  },
+  schoolItemName: {
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing[1],
+  },
+  schoolItemLocation: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textSecondary,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: theme.spacing[4],
+  },
+  exportButton: {
+    backgroundColor: theme.colors.primary,
+    paddingVertical: theme.spacing[3],
+    paddingHorizontal: theme.spacing[6],
+    borderRadius: theme.borderRadius.md,
+    minWidth: 120,
+    alignItems: 'center',
+  },
+  exportButtonDisabled: {
+    opacity: 0.6,
+  },
+  exportButtonText: {
+    color: theme.colors.white,
+    fontWeight: theme.typography.semibold,
+    fontSize: theme.typography.base,
   },
 });
 
