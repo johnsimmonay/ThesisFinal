@@ -15,7 +15,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, storage, authAPI } from '../services/api';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused, useRoute, RouteProp } from '@react-navigation/native';
 import { theme, getComplianceColor, getComplianceEmoji } from '../styles/theme';
 
 const { width, height } = Dimensions.get('window');
@@ -32,8 +32,15 @@ interface ScanEntry {
 type SortOption = 'Newest' | 'Oldest' | 'A-Z' | 'Z-A';
 type CategoryFilter = 'All' | 'Biscuit' | 'Snack' | 'Beverage';
 
+type HistoryRouteParams = {
+  preSelectedSchool?: string;
+};
+
 const HistoryScreen: React.FC = () => {
   const { user } = useAuth();
+  const route = useRoute<RouteProp<{ params: HistoryRouteParams }, 'params'>>();
+  const preSelectedSchool = route.params?.preSelectedSchool;
+  
   const [history, setHistory] = useState<ScanEntry[]>([]);
   const [filteredHistory, setFilteredHistory] = useState<ScanEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,7 +50,7 @@ const HistoryScreen: React.FC = () => {
   // Filter states
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
   const [sortOption, setSortOption] = useState<SortOption>('Newest');
-  const [selectedSchool, setSelectedSchool] = useState<string>('All');
+  const [selectedSchool, setSelectedSchool] = useState<string>(preSelectedSchool || 'All');
   const [colorFilters, setColorFilters] = useState<Set<string>>(new Set(['GREEN', 'YELLOW', 'RED']));
   const [showAllSchools, setShowAllSchools] = useState(false); // For guest users
   
@@ -69,6 +76,13 @@ const HistoryScreen: React.FC = () => {
   // Scroll to top
   const flatListRef = useRef<FlatList>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
+
+  // Set pre-selected school when route params change
+  useEffect(() => {
+    if (preSelectedSchool) {
+      setSelectedSchool(preSelectedSchool);
+    }
+  }, [preSelectedSchool]);
 
   useEffect(() => {
     const fetchHistory = async () => {

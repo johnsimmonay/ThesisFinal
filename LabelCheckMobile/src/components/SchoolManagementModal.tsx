@@ -22,6 +22,8 @@ interface School {
   username: string;
   school: string;
   location: string | null;
+  schoolHead?: string;
+  teacherInCharge?: string;
   isActive: boolean;
   createdAt: string;
 }
@@ -45,6 +47,8 @@ const SchoolManagementModal: React.FC<SchoolManagementModalProps> = ({
   const [password, setPassword] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [location, setLocation] = useState('');
+  const [schoolHead, setSchoolHead] = useState('');
+  const [teacherInCharge, setTeacherInCharge] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [loading, setLoading] = useState(false);
 
@@ -55,6 +59,8 @@ const SchoolManagementModal: React.FC<SchoolManagementModalProps> = ({
       setPassword(''); // Don't show existing password
       setSchoolName(school.school);
       setLocation(school.location || '');
+      setSchoolHead(school.schoolHead || '');
+      setTeacherInCharge(school.teacherInCharge || '');
       setIsActive(school.isActive);
     } else {
       // Reset form for add mode
@@ -62,6 +68,8 @@ const SchoolManagementModal: React.FC<SchoolManagementModalProps> = ({
       setPassword('');
       setSchoolName('');
       setLocation('');
+      setSchoolHead('');
+      setTeacherInCharge('');
       setIsActive(true);
     }
   }, [school, mode]);
@@ -90,6 +98,8 @@ const SchoolManagementModal: React.FC<SchoolManagementModalProps> = ({
         username: username.trim(),
         school: schoolName.trim(),
         location: location.trim() || null,
+        schoolHead: schoolHead.trim() || null,
+        teacherInCharge: teacherInCharge.trim() || null,
         isActive,
       };
 
@@ -238,6 +248,32 @@ const SchoolManagementModal: React.FC<SchoolManagementModalProps> = ({
                 <Text style={styles.helperText}>
                   Optional: Used for location validation in reports
                 </Text>
+              </View>
+
+              {/* School Head / Principal */}
+              <View style={styles.inputContainer}>
+                <Text style={styles.label}>School Head / Principal</Text>
+                <TextInput
+                  style={styles.input}
+                  value={schoolHead}
+                  onChangeText={setSchoolHead}
+                  placeholder="Enter school head name"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  editable={!loading}
+                />
+              </View>
+
+              {/* Teacher-in-Charge of Canteen */}
+              <View style={styles.inputContainer}>
+                <Text style={styles.label}>Teacher-in-Charge of Canteen</Text>
+                <TextInput
+                  style={styles.input}
+                  value={teacherInCharge}
+                  onChangeText={setTeacherInCharge}
+                  placeholder="Enter teacher-in-charge name"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  editable={!loading}
+                />
               </View>
 
               {/* Active Status */}

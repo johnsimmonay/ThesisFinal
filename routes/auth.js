@@ -137,7 +137,7 @@ router.get('/schools', authenticateToken, async (req, res) => {
   try {
     const schools = await User.findAll({
       where: { role: 'admin' },
-      attributes: ['id', 'username', 'school', 'location', 'isActive', 'createdAt'],
+      attributes: ['id', 'username', 'school', 'location', 'schoolHead', 'teacherInCharge', 'isActive', 'createdAt'],
       order: [['school', 'ASC']]
     });
     res.json(schools);
@@ -150,19 +150,34 @@ router.get('/schools', authenticateToken, async (req, res) => {
 router.get('/schools/:id', authenticateToken, async (req, res) => {
   if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
   try {
+    const { ScanHistory } = require('../models');
     const school = await User.findOne({
       where: { 
         id: req.params.id,
         role: 'admin'
       },
-      attributes: ['id', 'username', 'school', 'location', 'isActive', 'createdAt']
+      attributes: ['id', 'username', 'school', 'location', 'schoolHead', 'teacherInCharge', 'isActive', 'createdAt']
     });
     
     if (!school) {
       return res.status(404).json({ error: 'School not found' });
     }
     
-    res.json(school);
+    // Get scan history for this school
+    const history = await ScanHistory.findAll({
+      where: { school: school.school },
+      order: [['timestamp', 'DESC']],
+      limit: 1
+    });
+    
+    const lastScanDate = history.length > 0 ? history[0].timestamp : null;
+    const scanCount = await ScanHistory.count({ where: { school: school.school } });
+    
+    res.json({
+      ...school.toJSON(),
+      scanCount,
+      lastScanDate
+    });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch school', details: err.message });
   }
@@ -199,6 +214,8 @@ router.post('/schools/add', authenticateToken, async (req, res) => {
       role: 'admin',
       school,
       location: location || null,
+      schoolHead: schoolHead || null,
+      teacherInCharge: teacherInCharge || null,
       isActive: true
     });
     
@@ -209,6 +226,8 @@ router.post('/schools/add', authenticateToken, async (req, res) => {
         username: newSchool.username,
         school: newSchool.school,
         location: newSchool.location,
+        schoolHead: newSchool.schoolHead,
+        teacherInCharge: newSchool.teacherInCharge,
         isActive: newSchool.isActive
       }
     });
@@ -224,7 +243,7 @@ router.put('/schools/:id', authenticateToken, async (req, res) => {
   if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
   
   try {
-    const { username, password, school, location, isActive } = req.body;
+    const { username, password, school, location, schoolHead, teacherInCharge, isActive } = req.body;
     
     const schoolUser = await User.findOne({
       where: { 
@@ -259,6 +278,8 @@ router.put('/schools/:id', authenticateToken, async (req, res) => {
     if (password) updateData.password = password;
     if (school) updateData.school = school;
     if (location !== undefined) updateData.location = location;
+    if (schoolHead !== undefined) updateData.schoolHead = schoolHead;
+    if (teacherInCharge !== undefined) updateData.teacherInCharge = teacherInCharge;
     if (isActive !== undefined) updateData.isActive = isActive;
     
     await schoolUser.update(updateData);
@@ -270,6 +291,8 @@ router.put('/schools/:id', authenticateToken, async (req, res) => {
         username: schoolUser.username,
         school: schoolUser.school,
         location: schoolUser.location,
+        schoolHead: schoolUser.schoolHead,
+        teacherInCharge: schoolUser.teacherInCharge,
         isActive: schoolUser.isActive
       }
     });

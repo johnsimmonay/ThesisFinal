@@ -9,6 +9,7 @@ import {
   Alert,
   ScrollView 
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { authAPI } from '../services/api';
 import SchoolManagementModal from '../components/SchoolManagementModal';
 import theme from '../styles/theme';
@@ -38,6 +39,7 @@ interface SchoolData {
 }
 
 const SchoolsScreen: React.FC = () => {
+  const navigation = useNavigation();
   const [schools, setSchools] = useState<SchoolData[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
@@ -161,113 +163,69 @@ const SchoolsScreen: React.FC = () => {
     });
   };
 
-  const renderSchoolCard = ({ item }: { item: SchoolData }) => (
-    <TouchableOpacity 
-      style={styles.schoolCard}
-      onPress={() => setSelectedSchool(selectedSchool === item.school ? null : item.school)}
-    >
-      <View style={styles.schoolHeader}>
-        <View style={styles.schoolInfo}>
-          <Text style={styles.schoolName}>{item.school}</Text>
-          <Text style={styles.schoolLocation}>{item.location}</Text>
-          <View style={styles.schoolMeta}>
-            <Text style={styles.username}>Username: {item.username}</Text>
-            <Text style={[styles.status, { color: item.isActive ? '#4CAF50' : '#F44336' }]}>
-              {item.isActive ? '● Active' : '○ Inactive'}
-            </Text>
+  const handleCardPress = (item: SchoolData) => {
+    navigation.navigate('SchoolDetails' as never, {
+      schoolId: item.id,
+      schoolName: item.school
+    } as never);
+  };
+
+  // Calculate active status based on last scan (45 days rule)
+  const calculateIsActive = (lastScanDate: string | null, isActive: boolean): boolean => {
+    if (!lastScanDate) return false;
+    const lastScan = new Date(lastScanDate);
+    const now = new Date();
+    const daysDiff = (now.getTime() - lastScan.getTime()) / (1000 * 60 * 60 * 24);
+    return daysDiff <= 45 && isActive;
+  };
+
+  const renderSchoolCard = ({ item }: { item: SchoolData }) => {
+    const actualIsActive = calculateIsActive(item.lastScanDate, item.isActive);
+    
+    return (
+      <TouchableOpacity 
+        style={styles.schoolCard}
+        onPress={() => handleCardPress(item)}
+      >
+        <View style={styles.schoolHeader}>
+          <View style={styles.schoolInfo}>
+            <Text style={styles.schoolName}>{item.school}</Text>
+            <Text style={styles.schoolLocation}>{item.location}</Text>
+            <View style={styles.schoolMeta}>
+              <Text style={styles.username}>Username: {item.username}</Text>
+              <Text style={[styles.status, { color: actualIsActive ? '#4CAF50' : '#F44336' }]}>
+                {actualIsActive ? '● Active' : '○ Inactive'}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.schoolActions}>
+            <View style={styles.schoolStats}>
+              <Text style={styles.scanCount}>{item.scanCount} scans</Text>
+              {item.lastScanDate && (
+                <Text style={styles.lastScan}>Last: {formatDate(item.lastScanDate)}</Text>
+              )}
+            </View>
           </View>
         </View>
-        <View style={styles.schoolActions}>
-          <TouchableOpacity 
-            style={styles.editButton} 
-            onPress={() => handleEditSchool(item)}
-          >
-            <Text style={styles.editButtonText}>✏️</Text>
-          </TouchableOpacity>
-        <View style={styles.schoolStats}>
-          <Text style={styles.scanCount}>{item.scanCount} scans</Text>
-          {item.lastScanDate && (
-            <Text style={styles.lastScan}>Last: {formatDate(item.lastScanDate)}</Text>
-          )}
+
+        {/* Compliance Statistics */}
+        <View style={styles.complianceStats}>
+          <View style={styles.statItem}>
+            <View style={[styles.statDot, { backgroundColor: '#4CAF50' }]} />
+            <Text style={styles.statText}>{item.complianceStats.green} Green</Text>
+          </View>
+          <View style={styles.statItem}>
+            <View style={[styles.statDot, { backgroundColor: '#FF9800' }]} />
+            <Text style={styles.statText}>{item.complianceStats.yellow} Yellow</Text>
+          </View>
+          <View style={styles.statItem}>
+            <View style={[styles.statDot, { backgroundColor: '#F44336' }]} />
+            <Text style={styles.statText}>{item.complianceStats.red} Red</Text>
           </View>
         </View>
-      </View>
-
-      {/* Compliance Statistics */}
-      <View style={styles.complianceStats}>
-        <View style={styles.statItem}>
-          <View style={[styles.statDot, { backgroundColor: '#4CAF50' }]} />
-          <Text style={styles.statText}>{item.complianceStats.green} Green</Text>
-        </View>
-        <View style={styles.statItem}>
-          <View style={[styles.statDot, { backgroundColor: '#FF9800' }]} />
-          <Text style={styles.statText}>{item.complianceStats.yellow} Yellow</Text>
-        </View>
-        <View style={styles.statItem}>
-          <View style={[styles.statDot, { backgroundColor: '#F44336' }]} />
-          <Text style={styles.statText}>{item.complianceStats.red} Red</Text>
-        </View>
-      </View>
-
-      {/* Recent Scans (expandable) */}
-      {selectedSchool === item.school && (
-        <View style={styles.recentScans}>
-          <Text style={styles.recentScansTitle}>Recent Scans</Text>
-          {item.recentScans.length > 0 ? (
-            item.recentScans.map((scan, index) => {
-              // Handle both data structures: backend (nested scanResult) and guest (flat)
-              const scanData = scan.scanResult || scan;
-              const category = scanData.category || 'UNKNOWN';
-              
-              return (
-                <View key={scan.id || index} style={styles.scanItem}>
-                  <View style={styles.scanHeader}>
-                    <Text style={styles.foodName}>
-                      {scan.foodName || 'Unnamed Food'}
-                    </Text>
-                    <Text style={[
-                      styles.complianceBadge,
-                      { color: getComplianceColor(category) }
-                    ]}>
-                      {getComplianceEmoji(category)} {category}
-                    </Text>
-                  </View>
-                  <Text style={styles.scanDate}>
-                    {formatDate(scan.timestamp)}
-                  </Text>
-                  {(() => {
-                    // Handle both data structures: backend (nested scanResult) and guest (flat)
-                    const scanData = scan.scanResult || scan;
-                    const totalCarb = scanData.totalCarb;
-                    const sodium = scanData.sodium;
-                    const satFat = scanData.satFat;
-                    
-                    // Helper function to format nutrient values (handle 0 values correctly)
-                    const formatNutrientValue = (value: number | null | undefined, unit: string) => {
-                      if (value === null || value === undefined) return `N/A`;
-                      return `${value}${unit}`;
-                    };
-                    
-                    return (
-                      <View style={styles.nutritionInfo}>
-                        <Text style={styles.nutritionText}>
-                          Carbs: {formatNutrientValue(totalCarb, 'g')} | 
-                          Sodium: {formatNutrientValue(sodium, 'mg')} | 
-                          Sat Fat: {formatNutrientValue(satFat, 'g')}
-                        </Text>
-                      </View>
-                    );
-                  })()}
-                </View>
-              );
-            })
-          ) : (
-            <Text style={styles.noScans}>No scans yet</Text>
-          )}
-        </View>
-      )}
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
     return (

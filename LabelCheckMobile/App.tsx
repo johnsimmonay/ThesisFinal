@@ -13,6 +13,7 @@ import MoreScreen from './src/screens/MoreScreen';
 import ScanScreen from './ScanScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import SchoolsScreen from './src/screens/SchoolsScreen';
+import SchoolsStack from './src/navigation/SchoolsStack';
 import ReportsScreen from './src/screens/ReportsScreen';
 import MapScreen from './src/screens/MapScreen';
 
@@ -93,7 +94,7 @@ const AppNavigator: React.FC = () => {
           <>
             <Tab.Screen 
               name="Schools" 
-              component={SchoolsScreen}
+              component={SchoolsStack}
             options={{ tabBarLabel: 'Schools' }}
             />
             <Tab.Screen 
