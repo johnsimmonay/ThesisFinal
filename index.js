@@ -216,6 +216,7 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
         userId: req.user.id,
         school: req.user.school || null,
         foodName: req.body.foodName || null,
+        productCategory: req.body.productCategory || null,
         timestamp: new Date(),
         scanResult: {
           ...raw,
@@ -254,6 +255,87 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
   } catch (err) {
     console.error('Scan error:', err);
     return res.status(500).json({ error: 'OCR failed.', details: err.message });
+  }
+});
+
+// Save scan result endpoint (for saving already scanned results)
+app.post('/scan/save', authenticateToken, async (req, res) => {
+  try {
+    const { foodName, productCategory, scanResult, imageUri } = req.body;
+
+    if (!foodName || !productCategory) {
+      return res.status(400).json({ 
+        error: 'Missing required fields', 
+        message: 'foodName and productCategory are required' 
+      });
+    }
+
+    if (!scanResult) {
+      return res.status(400).json({ 
+        error: 'Missing scan result data' 
+      });
+    }
+
+    // Save scan history for logged-in users (not anonymous)
+    if (req.user && req.user.role !== 'anonymous') {
+      try {
+        const savedEntry = await ScanHistory.create({
+          userId: req.user.id,
+          school: req.user.school || null,
+          foodName: foodName.trim(),
+          productCategory: productCategory,
+          timestamp: new Date(),
+          scanResult: scanResult,
+          imageUri: imageUri || null,
+        });
+
+        return res.json({ 
+          success: true, 
+          message: 'Scan result saved to history.',
+          entry: savedEntry
+        });
+      } catch (dbError) {
+        // If productCategory column doesn't exist, try saving without it
+        if (dbError.message && dbError.message.includes('productCategory')) {
+          console.warn('productCategory column not found, attempting save without it:', dbError.message);
+          try {
+            const savedEntry = await ScanHistory.create({
+              userId: req.user.id,
+              school: req.user.school || null,
+              foodName: foodName.trim(),
+              timestamp: new Date(),
+              scanResult: {
+                ...scanResult,
+                productCategory: productCategory, // Store in scanResult as fallback
+              },
+              imageUri: imageUri || null,
+            });
+
+            return res.json({ 
+              success: true, 
+              message: 'Scan result saved to history (category stored in scanResult).',
+              entry: savedEntry,
+              warning: 'productCategory column not found in database'
+            });
+          } catch (fallbackError) {
+            throw fallbackError;
+          }
+        } else {
+          throw dbError;
+        }
+      }
+    } else {
+      return res.status(403).json({ 
+        error: 'Unauthorized', 
+        message: 'Only authenticated users can save to backend' 
+      });
+    }
+  } catch (err) {
+    console.error('Save error:', err);
+    return res.status(500).json({ 
+      error: 'Failed to save scan result.', 
+      details: err.message 
+    });
   }
 });
 

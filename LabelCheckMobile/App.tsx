@@ -69,7 +69,11 @@ const AppNavigator: React.FC = () => {
               case 'Reports':
                 return <Ionicons name={focused ? 'clipboard' : 'clipboard-outline'} {...iconProps} />;
               case 'Scan':
-                return <Ionicons name={focused ? 'camera' : 'camera-outline'} {...iconProps} />;
+                // For superadmin, show history icon; for others, show camera icon
+                const scanIcon = isSuperadmin 
+                  ? (focused ? 'time' : 'time-outline')
+                  : (focused ? 'camera' : 'camera-outline');
+                return <Ionicons name={scanIcon} {...iconProps} />;
               case 'Map':
                 return <Ionicons name={focused ? 'map' : 'map-outline'} {...iconProps} />;
               case 'More':
@@ -107,8 +111,8 @@ const AppNavigator: React.FC = () => {
         )}
         <Tab.Screen 
           name="Scan" 
-          component={ScanScreen}
-          options={{ tabBarLabel: 'Scan' }}
+          component={isSuperadmin ? HistoryScreen : ScanScreen}
+          options={{ tabBarLabel: isSuperadmin ? 'History' : 'Scan' }}
         />
         {(isSuperadmin || isGuest) && (
           <Tab.Screen 

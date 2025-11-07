@@ -19,6 +19,10 @@ const ScanHistory = sequelize.define('ScanHistory', {
     type: DataTypes.STRING,
     allowNull: true,
   },
+  productCategory: {
+    type: DataTypes.ENUM('Biscuit', 'Snack', 'Beverage'),
+    allowNull: true,
+  },
   timestamp: {
     type: DataTypes.DATE,
     allowNull: false,

@@ -114,11 +114,13 @@ export const scanAPI = {
     const response = await api.get('/auth/history');
     return response.data;
   },
-  saveResult: async (scanResult, foodName) => {
-    // Save scan result to backend with foodName
-    const response = await api.post('/scan', {
-      ...scanResult,
+  saveResult: async (scanResult, foodName, productCategory) => {
+    // Save scan result to backend with foodName and productCategory
+    const response = await api.post('/scan/save', {
       foodName,
+      productCategory,
+      scanResult,
+      imageUri: scanResult.imageUri || null,
     });
     return response.data;
   },

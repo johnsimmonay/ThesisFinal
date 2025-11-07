@@ -42,6 +42,7 @@ export default function ScanScreen() {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [productName, setProductName] = useState('');
+  const [productCategory, setProductCategory] = useState<string>('');
   const { user } = useAuth();
   const { t } = useLanguage();
 
@@ -231,11 +232,15 @@ export default function ScanScreen() {
       Alert.alert(t('productNameRequired'), t('pleaseEnterFoodName'));
       return;
     }
+    if (!productCategory) {
+      Alert.alert('Category Required', 'Please select a product category (Biscuit, Snack, or Beverage)');
+      return;
+    }
     try {
       if (user && user.role !== 'anonymous') {
-        // Explicitly save result now with provided name
+        // Explicitly save result now with provided name and category
         try {
-          await scanAPI.saveResult(result, productName.trim());
+          await scanAPI.saveResult(result, productName.trim(), productCategory);
           Alert.alert('Success', 'Scan result saved to history.');
         } catch (err) {
           console.error('Error in scanAPI.saveResult:', err);
@@ -249,6 +254,7 @@ export default function ScanScreen() {
           const newEntry = {
             ...result,
             foodName: productName.trim(),
+            productCategory: productCategory,
             timestamp: new Date().toISOString(),
           };
           await storage.saveGuestHistory([newEntry, ...(prev || [])]);
@@ -260,6 +266,7 @@ export default function ScanScreen() {
       }
       setShowSaveModal(false);
       setProductName('');
+      setProductCategory('');
       // Clear the scan screen after successful save
       setPhotoUri(null);
       setResult(null);
@@ -276,6 +283,7 @@ export default function ScanScreen() {
     try {
       setShowSaveModal(false);
       setProductName('');
+      setProductCategory('');
     } catch (e) {
       // no-op
     }
@@ -465,6 +473,29 @@ export default function ScanScreen() {
                 onChangeText={setProductName}
                 placeholder="e.g., Chips Ahoy Cookies"
               />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Product Category *</Text>
+              <View style={styles.categoryContainer}>
+                {['Biscuit', 'Snack', 'Beverage'].map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[
+                      styles.categoryOption,
+                      productCategory === cat && styles.categoryOptionSelected
+                    ]}
+                    onPress={() => setProductCategory(cat)}
+                  >
+                    <Text style={[
+                      styles.categoryOptionText,
+                      productCategory === cat && styles.categoryOptionTextSelected
+                    ]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
             
             <View style={styles.modalButtons}>
@@ -718,6 +749,34 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     borderWidth: 1,
     borderColor: theme.colors.border,
+  },
+  categoryContainer: {
+    flexDirection: 'row',
+    gap: theme.spacing[2],
+    marginTop: theme.spacing[2],
+  },
+  categoryOption: {
+    flex: 1,
+    paddingVertical: theme.spacing[3],
+    paddingHorizontal: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
+    backgroundColor: theme.colors.gray100,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+  },
+  categoryOptionSelected: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  categoryOptionText: {
+    fontSize: theme.typography.sm,
+    fontWeight: theme.typography.medium,
+    color: theme.colors.textSecondary,
+  },
+  categoryOptionTextSelected: {
+    color: theme.colors.white,
+    fontWeight: theme.typography.semibold,
   },
   modalButtons: {
     flexDirection: 'row',
