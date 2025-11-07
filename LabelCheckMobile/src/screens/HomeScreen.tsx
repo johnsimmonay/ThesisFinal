@@ -81,12 +81,12 @@ const HomeScreen: React.FC = () => {
       <Text style={styles.sectionTitle}>{t('quickActions')}</Text>
       
       <View style={styles.actionGrid}>
-        <TouchableOpacity style={styles.actionCard} onPress={navigateToScan}>
+        <TouchableOpacity style={styles.actionCard} onPress={user?.role === 'superadmin' ? navigateToScan : navigateToScan}>
           <View style={styles.actionIcon}>
-            <Text style={styles.actionIconText}>📷</Text>
+            <Text style={styles.actionIconText}>{user?.role === 'superadmin' ? '📜' : '📷'}</Text>
           </View>
-          <Text style={styles.actionTitle}>Scan Label</Text>
-          <Text style={styles.actionDescription}>{t('analyzeNutrition')}</Text>
+          <Text style={styles.actionTitle}>{user?.role === 'superadmin' ? 'History' : 'Scan Label'}</Text>
+          <Text style={styles.actionDescription}>{user?.role === 'superadmin' ? t('viewPastScans') : t('analyzeNutrition')}</Text>
         </TouchableOpacity>
 
         {user?.role === 'superadmin' ? (

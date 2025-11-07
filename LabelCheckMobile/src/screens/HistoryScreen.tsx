@@ -58,6 +58,11 @@ const HistoryScreen: React.FC = () => {
   const [editingName, setEditingName] = useState('');
   const [savingName, setSavingName] = useState(false);
   
+  // Delete functionality (for admin and guest only)
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  
   // Schools list
   const [schools, setSchools] = useState<string[]>([]);
   
@@ -85,19 +90,30 @@ const HistoryScreen: React.FC = () => {
             }
           }
         } else {
-          // Guest: load from local storage
-          const guestHistory = await storage.getGuestHistory();
-          setHistory(guestHistory || []);
-          
-          // For guests, fetch schools when showing all schools
+          // Guest user
           if (showAllSchools) {
+            // When showing all schools, fetch from backend
             try {
-              const schoolList = await scanAPI.getSchools();
-              const schoolNames = ['All', ...schoolList.map((s: any) => s.school)];
-              setSchools(schoolNames);
+              const response = await scanAPI.getHistory();
+              setHistory(response || []);
+              
+              // Fetch schools list
+              try {
+                const schoolList = await authAPI.getSchools();
+                const schoolNames = ['All', ...schoolList.map((s: any) => s.school).filter((s: string) => s && s.trim() !== '')];
+                setSchools(schoolNames.length > 1 ? schoolNames : ['All']);
+              } catch (err) {
+                console.error('Error fetching schools:', err);
+                setSchools(['All']);
+              }
             } catch (err) {
-              console.error('Error fetching schools:', err);
+              console.error('Error fetching backend history:', err);
+              setHistory([]);
             }
+          } else {
+            // When showing own history, load from local storage
+            const guestHistory = await storage.getGuestHistory();
+            setHistory(guestHistory || []);
           }
         }
       } catch (err) {
@@ -122,8 +138,8 @@ const HistoryScreen: React.FC = () => {
       // Guest: only their own records when not showing all schools
       filtered = filtered.filter(item => !item.school || item.school === '');
     } else if (user?.role === 'anonymous' && showAllSchools) {
-      // Guest: all schools when toggled
-      // No additional filtering needed
+      // Guest: all schools when toggled - filter out local history (items without school)
+      filtered = filtered.filter(item => item.school && item.school !== '');
     }
     // Superadmin: all records by default
 
@@ -236,17 +252,134 @@ const HistoryScreen: React.FC = () => {
     flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
+  const toggleSelection = (itemId: string) => {
+    const newSelected = new Set(selectedItems);
+    if (newSelected.has(itemId)) {
+      newSelected.delete(itemId);
+    } else {
+      newSelected.add(itemId);
+    }
+    setSelectedItems(newSelected);
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedItems.size === 0) return;
+    
+    Alert.alert(
+      'Confirm Delete',
+      `Are you sure you want to delete ${selectedItems.size} item(s)?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              if (user && user.role !== 'anonymous') {
+                // Backend delete
+                const ids = Array.from(selectedItems).map(id => parseInt(id)).filter(id => !isNaN(id));
+                if (ids.length > 0) {
+                  await scanAPI.deleteHistoryBulk(ids);
+                  const response = await scanAPI.getHistory();
+                  setHistory(response);
+                }
+              } else {
+                // Guest: delete from local storage
+                const updated = history.filter(h => {
+                  const itemId = h.id?.toString() || h.timestamp;
+                  return !selectedItems.has(itemId);
+                });
+                await storage.saveGuestHistory(updated);
+                setHistory(updated);
+              }
+              setSelectedItems(new Set());
+              setIsSelectionMode(false);
+              Alert.alert('Success', 'Items deleted successfully.');
+            } catch (error) {
+              console.error('Delete error:', error);
+              Alert.alert('Error', 'Failed to delete items.');
+            } finally {
+              setDeleting(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleDeleteSingle = async (item: ScanEntry) => {
+    const itemId = item.id?.toString() || item.timestamp;
+    Alert.alert(
+      'Confirm Delete',
+      'Are you sure you want to delete this item?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              if (user && user.role !== 'anonymous') {
+                // Backend delete
+                if (item.id) {
+                  await scanAPI.deleteHistoryBulk([item.id]);
+                  const response = await scanAPI.getHistory();
+                  setHistory(response);
+                }
+              } else {
+                // Guest: delete from local storage
+                const updated = history.filter(h => {
+                  const hId = h.id?.toString() || h.timestamp;
+                  return hId !== itemId;
+                });
+                await storage.saveGuestHistory(updated);
+                setHistory(updated);
+              }
+              Alert.alert('Success', 'Item deleted successfully.');
+            } catch (error) {
+              console.error('Delete error:', error);
+              Alert.alert('Error', 'Failed to delete item.');
+            } finally {
+              setDeleting(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const renderItem = ({ item }: { item: ScanEntry }) => {
     const scanData = item.scanResult || item;
     const category = scanData.category || 'UNKNOWN';
     const color = getComplianceColor(category);
+    const itemId = item.id?.toString() || item.timestamp;
+    const isSelected = selectedItems.has(itemId);
 
     return (
       <TouchableOpacity
-        style={styles.card}
-        onPress={() => openDetailModal(item)}
+        style={[styles.card, isSelected && styles.cardSelected]}
+        onPress={() => {
+          if (isSelectionMode) {
+            toggleSelection(itemId);
+          } else {
+            openDetailModal(item);
+          }
+        }}
+        onLongPress={() => {
+          if ((user?.role === 'admin' || user?.role === 'anonymous') && !isSelectionMode) {
+            setIsSelectionMode(true);
+            setSelectedItems(new Set([itemId]));
+          }
+        }}
         activeOpacity={0.7}
       >
+        {isSelectionMode && (
+          <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
+            {isSelected && <Text style={styles.checkmark}>✓</Text>}
+          </View>
+        )}
         <View style={styles.cardHeader}>
           <View style={styles.cardTitleSection}>
             <Text style={styles.cardTitle} numberOfLines={1}>
@@ -280,10 +413,11 @@ const HistoryScreen: React.FC = () => {
     options: string[],
     visible: boolean,
     onToggle: () => void,
-    onSelect: (option: string) => void
+    onSelect: (option: string) => void,
+    zIndex: number = 10
   ) => {
     return (
-      <View style={styles.dropdownContainer}>
+      <View style={[styles.dropdownContainer, { zIndex: visible ? zIndex : 10 }]}>
         <TouchableOpacity
           style={styles.dropdownButton}
           onPress={onToggle}
@@ -294,7 +428,7 @@ const HistoryScreen: React.FC = () => {
           <Text style={styles.dropdownArrow}>{visible ? '▲' : '▼'}</Text>
         </TouchableOpacity>
         {visible && (
-          <View style={styles.dropdownOptions}>
+          <View style={[styles.dropdownOptions, { zIndex: zIndex + 1 }]}>
             {options.map((option) => (
               <TouchableOpacity
                 key={option}
@@ -337,16 +471,42 @@ const HistoryScreen: React.FC = () => {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Scan History</Text>
-        {user?.role === 'anonymous' && (
-          <TouchableOpacity
-            style={[styles.toggleButton, showAllSchools && styles.toggleButtonActive]}
-            onPress={() => setShowAllSchools(!showAllSchools)}
-          >
-            <Text style={[styles.toggleButtonText, showAllSchools && styles.toggleButtonTextActive]}>
-              {showAllSchools ? 'Show My History' : 'Show All Schools'}
+        {isSelectionMode ? (
+          <View style={styles.selectionHeader}>
+            <TouchableOpacity
+              style={styles.cancelSelectionButton}
+              onPress={() => {
+                setIsSelectionMode(false);
+                setSelectedItems(new Set());
+              }}
+            >
+              <Text style={styles.cancelSelectionText}>Cancel</Text>
+            </TouchableOpacity>
+            <Text style={styles.selectionCount}>
+              {selectedItems.size} selected
             </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.deleteButton, selectedItems.size === 0 && styles.deleteButtonDisabled]}
+              onPress={handleDeleteSelected}
+              disabled={selectedItems.size === 0 || deleting}
+            >
+              <Text style={styles.deleteButtonText}>Delete</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.title}>Scan History</Text>
+            {user?.role === 'anonymous' && (
+              <TouchableOpacity
+                style={[styles.toggleButton, showAllSchools && styles.toggleButtonActive]}
+                onPress={() => setShowAllSchools(!showAllSchools)}
+              >
+                <Text style={[styles.toggleButtonText, showAllSchools && styles.toggleButtonTextActive]}>
+                  {showAllSchools ? 'Show My History' : 'Show All Schools'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </>
         )}
       </View>
 
@@ -364,7 +524,8 @@ const HistoryScreen: React.FC = () => {
               setShowSortDropdown(false);
               setShowSchoolDropdown(false);
             },
-            (option) => setCategoryFilter(option as CategoryFilter)
+            (option) => setCategoryFilter(option as CategoryFilter),
+            showCategoryDropdown ? 30 : 10
           )}
           {renderDropdown(
             'Sort',
@@ -376,7 +537,8 @@ const HistoryScreen: React.FC = () => {
               setShowCategoryDropdown(false);
               setShowSchoolDropdown(false);
             },
-            (option) => setSortOption(option as SortOption)
+            (option) => setSortOption(option as SortOption),
+            showSortDropdown ? 30 : 10
           )}
         </View>
 
@@ -393,7 +555,8 @@ const HistoryScreen: React.FC = () => {
                 setShowCategoryDropdown(false);
                 setShowSortDropdown(false);
               },
-              (option) => setSelectedSchool(option)
+              (option) => setSelectedSchool(option),
+              showSchoolDropdown ? 20 : 10
             )}
           </View>
         )}
@@ -462,87 +625,114 @@ const HistoryScreen: React.FC = () => {
       )}
 
       {/* Detail Modal */}
-      <Modal visible={showDetailModal} animationType="slide" transparent>
+      <Modal 
+        visible={showDetailModal} 
+        animationType="slide" 
+        transparent
+        onRequestClose={() => {
+          setShowDetailModal(false);
+          setSelectedItem(null);
+          setEditingName('');
+        }}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Product Details</Text>
-            
-            <View style={styles.modalSection}>
-              <Text style={styles.modalLabel}>Product Name</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={editingName}
-                onChangeText={setEditingName}
-                placeholder="Enter product name"
-              />
-            </View>
+            <ScrollView 
+              style={styles.modalScrollView}
+              contentContainerStyle={styles.modalScrollContent}
+              showsVerticalScrollIndicator={true}
+            >
+              <Text style={styles.modalTitle}>Product Details</Text>
+              
+              <View style={styles.modalSection}>
+                <Text style={styles.modalLabel}>Product Name</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={editingName}
+                  onChangeText={setEditingName}
+                  placeholder="Enter product name"
+                />
+              </View>
 
-            {selectedItem && (
-              <>
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalLabel}>Category</Text>
-                  <Text style={styles.modalValue}>
-                    {selectedItem.productCategory || 'N/A'}
-                  </Text>
-                </View>
-
-                {selectedItem.school && (
+              {selectedItem && (
+                <>
                   <View style={styles.modalSection}>
-                    <Text style={styles.modalLabel}>School</Text>
-                    <Text style={styles.modalValue}>{selectedItem.school}</Text>
+                    <Text style={styles.modalLabel}>Category</Text>
+                    <Text style={styles.modalValue}>
+                      {selectedItem.productCategory || 'N/A'}
+                    </Text>
                   </View>
-                )}
 
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalLabel}>Date</Text>
-                  <Text style={styles.modalValue}>
-                    {new Date(selectedItem.timestamp).toLocaleString()}
-                  </Text>
-                </View>
+                  {selectedItem.school && (
+                    <View style={styles.modalSection}>
+                      <Text style={styles.modalLabel}>School</Text>
+                      <Text style={styles.modalValue}>{selectedItem.school}</Text>
+                    </View>
+                  )}
 
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalLabel}>Status</Text>
-                  {(() => {
-                    const scanData = selectedItem.scanResult || selectedItem;
-                    const category = scanData.category || 'UNKNOWN';
-                    const color = getComplianceColor(category);
-                    return (
-                      <View style={[styles.statusBadge, { backgroundColor: color }]}>
-                        <Text style={styles.statusText}>
-                          {getComplianceEmoji(category)} {category}
-                        </Text>
-                      </View>
-                    );
-                  })()}
-                </View>
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalLabel}>Date</Text>
+                    <Text style={styles.modalValue}>
+                      {new Date(selectedItem.timestamp).toLocaleString()}
+                    </Text>
+                  </View>
 
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalLabel}>Nutritional Values</Text>
-                  <View style={styles.nutritionGrid}>
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalLabel}>Status</Text>
                     {(() => {
                       const scanData = selectedItem.scanResult || selectedItem;
-                      return [
-                        { label: 'Total Carbs', value: scanData?.totalCarb, unit: 'g' },
-                        { label: 'Sodium', value: scanData?.sodium, unit: 'mg' },
-                        { label: 'Sat Fat', value: scanData?.satFat, unit: 'g' },
-                        { label: 'Trans Fat', value: scanData?.transFat, unit: 'g' },
-                      ].map((nutrient) => (
-                        <View key={nutrient.label} style={styles.nutritionItem}>
-                          <Text style={styles.nutritionLabel}>{nutrient.label}</Text>
-                          <Text style={styles.nutritionValue}>
-                            {nutrient.value !== null && nutrient.value !== undefined
-                              ? `${nutrient.value}${nutrient.unit}`
-                              : 'N/A'}
+                      const category = scanData.category || 'UNKNOWN';
+                      const color = getComplianceColor(category);
+                      return (
+                        <View style={[styles.statusBadge, { backgroundColor: color }]}>
+                          <Text style={styles.statusText}>
+                            {getComplianceEmoji(category)} {category}
                           </Text>
                         </View>
-                      ));
+                      );
                     })()}
                   </View>
-                </View>
-              </>
-            )}
+
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalLabel}>Nutritional Values</Text>
+                    <View style={styles.nutritionGrid}>
+                      {(() => {
+                        const scanData = selectedItem.scanResult || selectedItem;
+                        return [
+                          { label: 'Total Carbs', value: scanData?.totalCarb, unit: 'g' },
+                          { label: 'Sodium', value: scanData?.sodium, unit: 'mg' },
+                          { label: 'Sat Fat', value: scanData?.satFat, unit: 'g' },
+                          { label: 'Trans Fat', value: scanData?.transFat, unit: 'g' },
+                        ].map((nutrient) => (
+                          <View key={nutrient.label} style={styles.nutritionItem}>
+                            <Text style={styles.nutritionLabel}>{nutrient.label}</Text>
+                            <Text style={styles.nutritionValue}>
+                              {nutrient.value !== null && nutrient.value !== undefined
+                                ? `${nutrient.value}${nutrient.unit}`
+                                : 'N/A'}
+                            </Text>
+                          </View>
+                        ));
+                      })()}
+                    </View>
+                  </View>
+                </>
+              )}
+            </ScrollView>
 
             <View style={styles.modalButtons}>
+              {(user?.role === 'admin' || user?.role === 'anonymous') && selectedItem && (
+                <TouchableOpacity
+                  style={styles.deleteModalButton}
+                  onPress={() => {
+                    setShowDetailModal(false);
+                    handleDeleteSingle(selectedItem);
+                  }}
+                  disabled={deleting}
+                >
+                  <Text style={styles.deleteModalButtonText}>Delete</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 style={styles.cancelButton}
                 onPress={() => {
@@ -834,10 +1024,19 @@ const styles = StyleSheet.create({
   modalContent: {
     backgroundColor: theme.colors.white,
     borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing[6],
     marginHorizontal: theme.spacing[4],
     width: width - 32,
-    maxHeight: '80%',
+    maxHeight: '85%',
+    flexDirection: 'column',
+    overflow: 'hidden',
+  },
+  modalScrollView: {
+    flex: 1,
+    maxHeight: 400,
+  },
+  modalScrollContent: {
+    padding: theme.spacing[6],
+    paddingBottom: theme.spacing[2],
   },
   modalTitle: {
     fontSize: theme.typography.xl,
@@ -893,7 +1092,84 @@ const styles = StyleSheet.create({
   modalButtons: {
     flexDirection: 'row',
     gap: theme.spacing[3],
-    marginTop: theme.spacing[4],
+    padding: theme.spacing[6],
+    paddingTop: theme.spacing[4],
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderLight,
+    backgroundColor: theme.colors.white,
+    borderBottomLeftRadius: theme.borderRadius.lg,
+    borderBottomRightRadius: theme.borderRadius.lg,
+  },
+  deleteModalButton: {
+    flex: 1,
+    backgroundColor: theme.colors.error || '#ef4444',
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
+    alignItems: 'center',
+  },
+  deleteModalButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
+  },
+  selectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  cancelSelectionButton: {
+    paddingVertical: theme.spacing[2],
+    paddingHorizontal: theme.spacing[4],
+  },
+  cancelSelectionText: {
+    color: theme.colors.primary,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
+  },
+  selectionCount: {
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+  },
+  deleteButton: {
+    paddingVertical: theme.spacing[2],
+    paddingHorizontal: theme.spacing[4],
+    backgroundColor: theme.colors.error || '#ef4444',
+    borderRadius: theme.borderRadius.md,
+  },
+  deleteButtonDisabled: {
+    backgroundColor: theme.colors.gray300,
+    opacity: 0.5,
+  },
+  deleteButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    marginRight: theme.spacing[3],
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxSelected: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  checkmark: {
+    color: theme.colors.white,
+    fontSize: 16,
+    fontWeight: theme.typography.bold,
+  },
+  cardSelected: {
+    backgroundColor: theme.colors.primaryLight || '#e0e7ff',
+    borderColor: theme.colors.primary,
+    borderWidth: 2,
   },
   cancelButton: {
     flex: 1,

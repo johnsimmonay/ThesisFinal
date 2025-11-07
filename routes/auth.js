@@ -109,7 +109,7 @@ router.post('/logout', authenticateToken, (req, res) => {
   res.json({ message: 'Logout successful' });
 });
 
-// GET /history - get scan history (admin: own school, superadmin: all or by school)
+// GET /history - get scan history (admin: own school, superadmin: all or by school, anonymous: all when requested)
 router.get('/history', authenticateToken, async (req, res) => {
   try {
     let where = {};
@@ -117,6 +117,9 @@ router.get('/history', authenticateToken, async (req, res) => {
       where.school = req.user.school;
     } else if (req.user.role === 'superadmin' && req.query.school) {
       where.school = req.query.school;
+    } else if (req.user.role === 'anonymous') {
+      // Anonymous users can see all history when showing all schools
+      // No where clause = all records
     }
     const history = await ScanHistory.findAll({
       where,
@@ -128,9 +131,9 @@ router.get('/history', authenticateToken, async (req, res) => {
   }
 });
 
-// GET /schools - list all schools (superadmin only)
+// GET /schools - list all schools (superadmin and anonymous when showing all schools)
 router.get('/schools', authenticateToken, async (req, res) => {
-  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
+  if (req.user.role !== 'superadmin' && req.user.role !== 'anonymous') return res.status(403).json({ error: 'Forbidden' });
   try {
     const schools = await User.findAll({
       where: { role: 'admin' },
