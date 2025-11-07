@@ -18,7 +18,7 @@ import { scanAPI, storage, authAPI } from '../services/api';
 import { useIsFocused } from '@react-navigation/native';
 import { theme, getComplianceColor, getComplianceEmoji } from '../styles/theme';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 interface ScanEntry {
   id?: number;
@@ -471,43 +471,77 @@ const HistoryScreen: React.FC = () => {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        {isSelectionMode ? (
-          <View style={styles.selectionHeader}>
+        <View style={styles.headerTopRow}>
+          <Text style={styles.title}>Scan History</Text>
+          {(user?.role === 'admin' || user?.role === 'anonymous') && !showAllSchools && (
             <TouchableOpacity
-              style={styles.cancelSelectionButton}
+              style={styles.editButton}
               onPress={() => {
-                setIsSelectionMode(false);
-                setSelectedItems(new Set());
+                if (isSelectionMode) {
+                  setIsSelectionMode(false);
+                  setSelectedItems(new Set());
+                } else {
+                  setIsSelectionMode(true);
+                  setSelectedItems(new Set());
+                }
               }}
             >
-              <Text style={styles.cancelSelectionText}>Cancel</Text>
+              <Text style={styles.editButtonText}>
+                {isSelectionMode ? 'Done' : 'Edit'}
+              </Text>
             </TouchableOpacity>
-            <Text style={styles.selectionCount}>
-              {selectedItems.size} selected
-            </Text>
+          )}
+        </View>
+        
+        {isSelectionMode ? (
+          <View style={styles.selectionControls}>
+            <TouchableOpacity
+              style={styles.selectAllButton}
+              onPress={() => {
+                if (selectedItems.size === filteredHistory.length) {
+                  // Deselect all
+                  setSelectedItems(new Set());
+                } else {
+                  // Select all
+                  const allIds = new Set(filteredHistory.map(item => item.id?.toString() || item.timestamp));
+                  setSelectedItems(allIds);
+                }
+              }}
+            >
+              <Text style={styles.selectAllButtonText}>
+                {selectedItems.size === filteredHistory.length ? 'Deselect All' : 'Select All'}
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={[styles.deleteButton, selectedItems.size === 0 && styles.deleteButtonDisabled]}
               onPress={handleDeleteSelected}
               disabled={selectedItems.size === 0 || deleting}
             >
-              <Text style={styles.deleteButtonText}>Delete</Text>
+              <Text style={styles.deleteButtonText}>
+                {deleting ? 'Deleting...' : `Delete (${selectedItems.size})`}
+              </Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <>
-            <Text style={styles.title}>Scan History</Text>
-            {user?.role === 'anonymous' && (
-              <TouchableOpacity
-                style={[styles.toggleButton, showAllSchools && styles.toggleButtonActive]}
-                onPress={() => setShowAllSchools(!showAllSchools)}
-              >
-                <Text style={[styles.toggleButtonText, showAllSchools && styles.toggleButtonTextActive]}>
-                  {showAllSchools ? 'Show My History' : 'Show All Schools'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </>
-        )}
+        ) : null}
+        
+        <View style={styles.headerBottomRow}>
+          {user?.role === 'anonymous' && (
+            <TouchableOpacity
+              style={[styles.toggleButton, showAllSchools && styles.toggleButtonActive]}
+              onPress={() => setShowAllSchools(!showAllSchools)}
+            >
+              <Text style={[styles.toggleButtonText, showAllSchools && styles.toggleButtonTextActive]}>
+                {showAllSchools ? 'Show My History' : 'Show All Schools'}
+              </Text>
+            </TouchableOpacity>
+          )}
+          <Text style={styles.recordCount}>
+            {isSelectionMode 
+              ? `${selectedItems.size} of ${filteredHistory.length} selected`
+              : `${filteredHistory.length} scan${filteredHistory.length !== 1 ? 's' : ''} found`
+            }
+          </Text>
+        </View>
       </View>
 
       {/* Filters Section */}
@@ -637,22 +671,34 @@ const HistoryScreen: React.FC = () => {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <ScrollView 
-              style={styles.modalScrollView}
-              contentContainerStyle={styles.modalScrollContent}
-              showsVerticalScrollIndicator={true}
-            >
+            <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Product Details</Text>
-              
-              <View style={styles.modalSection}>
-                <Text style={styles.modalLabel}>Product Name</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={editingName}
-                  onChangeText={setEditingName}
-                  placeholder="Enter product name"
-                />
-              </View>
+            </View>
+            <View style={styles.modalScrollContainer}>
+              <ScrollView 
+                style={styles.modalScrollView}
+                contentContainerStyle={styles.modalScrollContent}
+                showsVerticalScrollIndicator={true}
+                nestedScrollEnabled={true}
+              >
+              {!(user?.role === 'anonymous' && showAllSchools) ? (
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalLabel}>Product Name</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={editingName}
+                    onChangeText={setEditingName}
+                    placeholder="Enter product name"
+                  />
+                </View>
+              ) : (
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalLabel}>Product Name</Text>
+                  <Text style={styles.modalValue}>
+                    {selectedItem?.foodName || 'Unknown Product'}
+                  </Text>
+                </View>
+              )}
 
               {selectedItem && (
                 <>
@@ -718,42 +764,59 @@ const HistoryScreen: React.FC = () => {
                   </View>
                 </>
               )}
-            </ScrollView>
+              </ScrollView>
+            </View>
 
             <View style={styles.modalButtons}>
-              {(user?.role === 'admin' || user?.role === 'anonymous') && selectedItem && (
+              {/* Guest user viewing school history - only show Back button */}
+              {user?.role === 'anonymous' && showAllSchools ? (
                 <TouchableOpacity
-                  style={styles.deleteModalButton}
+                  style={styles.backButton}
                   onPress={() => {
                     setShowDetailModal(false);
-                    handleDeleteSingle(selectedItem);
+                    setSelectedItem(null);
+                    setEditingName('');
                   }}
-                  disabled={deleting}
                 >
-                  <Text style={styles.deleteModalButtonText}>Delete</Text>
+                  <Text style={styles.backButtonText}>Back</Text>
                 </TouchableOpacity>
+              ) : (
+                <>
+                  {(user?.role === 'admin' || user?.role === 'anonymous') && selectedItem && (
+                    <TouchableOpacity
+                      style={styles.deleteModalButton}
+                      onPress={() => {
+                        setShowDetailModal(false);
+                        handleDeleteSingle(selectedItem);
+                      }}
+                      disabled={deleting}
+                    >
+                      <Text style={styles.deleteModalButtonText}>Delete</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    style={styles.cancelButton}
+                    onPress={() => {
+                      setShowDetailModal(false);
+                      setSelectedItem(null);
+                      setEditingName('');
+                    }}
+                  >
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.saveButton, savingName && { opacity: 0.6 }]}
+                    onPress={handleSaveName}
+                    disabled={savingName}
+                  >
+                    {savingName ? (
+                      <ActivityIndicator size="small" color={theme.colors.white} />
+                    ) : (
+                      <Text style={styles.saveButtonText}>Save</Text>
+                    )}
+                  </TouchableOpacity>
+                </>
               )}
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => {
-                  setShowDetailModal(false);
-                  setSelectedItem(null);
-                  setEditingName('');
-                }}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.saveButton, savingName && { opacity: 0.6 }]}
-                onPress={handleSaveName}
-                disabled={savingName}
-              >
-                {savingName ? (
-                  <ActivityIndicator size="small" color={theme.colors.white} />
-                ) : (
-                  <Text style={styles.saveButtonText}>Save</Text>
-                )}
-              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -779,20 +842,54 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     fontWeight: theme.typography.medium,
   },
-  header: {
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[2],
-    paddingBottom: theme.spacing[4],
-    backgroundColor: theme.colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderLight,
-  },
-  title: {
-    fontSize: theme.typography['2xl'],
-    fontWeight: theme.typography.bold,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing[2],
-  },
+   header: {
+     paddingHorizontal: theme.spacing[6],
+     paddingTop: theme.spacing[2],
+     paddingBottom: theme.spacing[4],
+     backgroundColor: theme.colors.white,
+     borderBottomWidth: 1,
+     borderBottomColor: theme.colors.borderLight,
+   },
+   headerTopRow: {
+     flexDirection: 'row',
+     justifyContent: 'space-between',
+     alignItems: 'center',
+     marginBottom: theme.spacing[2],
+   },
+   title: {
+     fontSize: theme.typography['2xl'],
+     fontWeight: theme.typography.bold,
+     color: theme.colors.textPrimary,
+     flex: 1,
+   },
+   editButton: {
+     paddingVertical: theme.spacing[2],
+     paddingHorizontal: theme.spacing[4],
+     borderRadius: theme.borderRadius.md,
+     backgroundColor: theme.colors.primary,
+   },
+   editButtonText: {
+     color: theme.colors.white,
+     fontSize: theme.typography.base,
+     fontWeight: theme.typography.medium,
+   },
+   headerBottomRow: {
+     flexDirection: 'row',
+     justifyContent: 'space-between',
+     alignItems: 'center',
+     marginTop: theme.spacing[2],
+   },
+   recordCount: {
+     fontSize: theme.typography.sm,
+     color: theme.colors.textSecondary,
+     fontWeight: theme.typography.medium,
+   },
+   selectionControls: {
+     flexDirection: 'row',
+     gap: theme.spacing[2],
+     marginTop: theme.spacing[2],
+     marginBottom: theme.spacing[2],
+   },
   toggleButton: {
     alignSelf: 'flex-start',
     paddingHorizontal: theme.spacing[4],
@@ -1030,19 +1127,27 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     overflow: 'hidden',
   },
-  modalScrollView: {
-    flex: 1,
-    maxHeight: 400,
-  },
-  modalScrollContent: {
+  modalHeader: {
     padding: theme.spacing[6],
-    paddingBottom: theme.spacing[2],
+    paddingBottom: theme.spacing[4],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderLight,
   },
   modalTitle: {
     fontSize: theme.typography.xl,
     fontWeight: theme.typography.bold,
     color: theme.colors.textPrimary,
-    marginBottom: theme.spacing[4],
+  },
+  modalScrollContainer: {
+    height: height * 0.5,
+    maxHeight: 500,
+  },
+  modalScrollView: {
+    flex: 1,
+  },
+  modalScrollContent: {
+    padding: theme.spacing[6],
+    paddingBottom: theme.spacing[2],
   },
   modalSection: {
     marginBottom: theme.spacing[4],
@@ -1112,32 +1217,27 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.base,
     fontWeight: theme.typography.medium,
   },
-  selectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  cancelSelectionButton: {
-    paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
-  },
-  cancelSelectionText: {
-    color: theme.colors.primary,
-    fontSize: theme.typography.base,
-    fontWeight: theme.typography.medium,
-  },
-  selectionCount: {
-    fontSize: theme.typography.base,
-    fontWeight: theme.typography.semibold,
-    color: theme.colors.textPrimary,
-  },
-  deleteButton: {
-    paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
-    backgroundColor: theme.colors.error || '#ef4444',
-    borderRadius: theme.borderRadius.md,
-  },
+   selectAllButton: {
+     flex: 1,
+     paddingVertical: theme.spacing[2],
+     paddingHorizontal: theme.spacing[3],
+     backgroundColor: theme.colors.gray100,
+     borderRadius: theme.borderRadius.md,
+     alignItems: 'center',
+   },
+   selectAllButtonText: {
+     color: theme.colors.textPrimary,
+     fontSize: theme.typography.sm,
+     fontWeight: theme.typography.medium,
+   },
+   deleteButton: {
+     flex: 1,
+     paddingVertical: theme.spacing[2],
+     paddingHorizontal: theme.spacing[3],
+     backgroundColor: theme.colors.error || '#ef4444',
+     borderRadius: theme.borderRadius.md,
+     alignItems: 'center',
+   },
   deleteButtonDisabled: {
     backgroundColor: theme.colors.gray300,
     opacity: 0.5,
@@ -1170,6 +1270,18 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.primaryLight || '#e0e7ff',
     borderColor: theme.colors.primary,
     borderWidth: 2,
+  },
+  backButton: {
+    flex: 1,
+    backgroundColor: theme.colors.primary,
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.md,
+    alignItems: 'center',
+  },
+  backButtonText: {
+    color: theme.colors.white,
+    fontSize: theme.typography.base,
+    fontWeight: theme.typography.medium,
   },
   cancelButton: {
     flex: 1,
