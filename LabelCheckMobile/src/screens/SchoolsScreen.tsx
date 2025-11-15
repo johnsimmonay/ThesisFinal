@@ -45,8 +45,6 @@ const SchoolsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
   const [showManagementModal, setShowManagementModal] = useState(false);
-  const [managementMode, setManagementMode] = useState<'add' | 'edit'>('add');
-  const [selectedSchoolForEdit, setSelectedSchoolForEdit] = useState<SchoolData | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -124,15 +122,15 @@ const SchoolsScreen: React.FC = () => {
   };
 
   const handleAddSchool = () => {
-    setManagementMode('add');
-    setSelectedSchoolForEdit(null);
     setShowManagementModal(true);
   };
 
   const handleEditSchool = (school: SchoolData) => {
-    setManagementMode('edit');
-    setSelectedSchoolForEdit(school);
-    setShowManagementModal(true);
+    // Navigate to school details page instead of opening modal
+    (navigation as any).navigate('SchoolDetails', {
+      schoolId: school.id,
+      schoolName: school.school
+    });
   };
 
   const handleManagementSuccess = () => {
@@ -196,10 +194,10 @@ const SchoolsScreen: React.FC = () => {
   };
 
   const handleCardPress = (item: SchoolData) => {
-    navigation.navigate('SchoolDetails' as never, {
+    (navigation as any).navigate('SchoolDetails', {
       schoolId: item.id,
       schoolName: item.school
-    } as never);
+    });
   };
 
   // Calculate active status based on last scan (45 days rule)
@@ -319,12 +317,12 @@ const SchoolsScreen: React.FC = () => {
         />
       )}
 
-      {/* School Management Modal */}
+      {/* School Management Modal - Only for adding new schools */}
       <SchoolManagementModal
         visible={showManagementModal}
         onClose={() => setShowManagementModal(false)}
-        mode={managementMode}
-        school={selectedSchoolForEdit}
+        mode="add"
+        school={null}
         onSuccess={handleManagementSuccess}
       />
     </View>

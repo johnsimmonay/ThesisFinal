@@ -58,6 +58,7 @@ const HistoryScreen: React.FC = () => {
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [showSchoolDropdown, setShowSchoolDropdown] = useState(false);
+  const [showSchoolModal, setShowSchoolModal] = useState(false);
   
   // Modal states
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -428,44 +429,111 @@ const HistoryScreen: React.FC = () => {
     visible: boolean,
     onToggle: () => void,
     onSelect: (option: string) => void,
-    zIndex: number = 10
+    zIndex: number = 10,
+    isSchoolDropdown: boolean = false
   ) => {
+    const renderOption = (option: string, onPress?: () => void) => (
+      <TouchableOpacity
+        key={option}
+        style={[
+          styles.dropdownOption,
+          value === option && styles.dropdownOptionSelected
+        ]}
+        onPress={() => {
+          onSelect(option);
+          if (onPress) {
+            onPress();
+          } else {
+            onToggle();
+          }
+        }}
+        activeOpacity={0.7}
+      >
+        <Text style={[
+          styles.dropdownOptionText,
+          value === option && styles.dropdownOptionTextSelected
+        ]}>
+          {option}
+        </Text>
+      </TouchableOpacity>
+    );
+
+    // For school dropdown with many options, use Modal instead
+    const useModal = isSchoolDropdown && options.length > 5;
+
     return (
-      <View style={[styles.dropdownContainer, { zIndex: visible ? zIndex : 10 }]}>
-        <TouchableOpacity
-          style={styles.dropdownButton}
-          onPress={onToggle}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.dropdownLabel}>{label}</Text>
-          <Text style={styles.dropdownValue}>{value}</Text>
-          <Text style={styles.dropdownArrow}>{visible ? '▲' : '▼'}</Text>
-        </TouchableOpacity>
-        {visible && (
-          <View style={[styles.dropdownOptions, { zIndex: zIndex + 1 }]}>
-            {options.map((option) => (
-              <TouchableOpacity
-                key={option}
-                style={[
-                  styles.dropdownOption,
-                  value === option && styles.dropdownOptionSelected
-                ]}
-                onPress={() => {
-                  onSelect(option);
-                  onToggle();
-                }}
+      <>
+        <View style={[styles.dropdownContainer, { zIndex: visible ? zIndex : 10 }]}>
+          <TouchableOpacity
+            style={styles.dropdownButton}
+            onPress={() => {
+              if (useModal) {
+                setShowSchoolModal(true);
+              } else {
+                onToggle();
+              }
+            }}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.dropdownLabel}>{label}:</Text>
+            <Text style={styles.dropdownValue}>{value}</Text>
+            <Text style={styles.dropdownArrow}>{visible ? '▲' : '▼'}</Text>
+          </TouchableOpacity>
+          {visible && !useModal && (
+            <View 
+              style={[styles.dropdownOptions, { zIndex: zIndex + 1 }]}
+            >
+              {options.map((option) => renderOption(option))}
+            </View>
+          )}
+        </View>
+
+        {/* Modal for school dropdown when many options */}
+        {useModal && (
+          <Modal
+            visible={showSchoolModal}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowSchoolModal(false)}
+          >
+            <TouchableOpacity
+              style={[styles.modalOverlay, { padding: theme.spacing[4] }]}
+              activeOpacity={1}
+              onPress={() => setShowSchoolModal(false)}
+            >
+              <View 
+                style={styles.modalDropdownContainer}
+                onStartShouldSetResponder={() => true}
               >
-                <Text style={[
-                  styles.dropdownOptionText,
-                  value === option && styles.dropdownOptionTextSelected
-                ]}>
-                  {option}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+                <View style={styles.modalDropdownHeader}>
+                  <Text style={styles.modalDropdownTitle}>Select School</Text>
+                  <TouchableOpacity
+                    onPress={() => setShowSchoolModal(false)}
+                    style={styles.modalDropdownCloseButton}
+                  >
+                    <Text style={styles.modalDropdownCloseText}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+                <ScrollView
+                  style={styles.modalDropdownScrollView}
+                  contentContainerStyle={styles.modalDropdownScrollContent}
+                  showsVerticalScrollIndicator={true}
+                  bounces={false}
+                  nestedScrollEnabled={true}
+                >
+                  {options.length > 0 ? (
+                    options.map((option) => renderOption(option, () => setShowSchoolModal(false)))
+                  ) : (
+                    <View style={{ padding: theme.spacing[4] }}>
+                      <Text style={{ color: theme.colors.textSecondary }}>No schools available</Text>
+                    </View>
+                  )}
+                </ScrollView>
+              </View>
+            </TouchableOpacity>
+          </Modal>
         )}
-      </View>
+      </>
     );
   };
 
@@ -604,7 +672,8 @@ const HistoryScreen: React.FC = () => {
                 setShowSortDropdown(false);
               },
               (option) => setSelectedSchool(option),
-              showSchoolDropdown ? 20 : 10
+              showSchoolDropdown ? 20 : 10,
+              true // isSchoolDropdown flag
             )}
           </View>
         )}
@@ -659,6 +728,7 @@ const HistoryScreen: React.FC = () => {
             showsVerticalScrollIndicator={false}
             onScroll={handleScroll}
             scrollEventThrottle={16}
+            scrollEnabled={!(showSchoolDropdown || showSchoolModal || showCategoryDropdown || showSortDropdown)}
           />
           {showScrollTop && (
             <TouchableOpacity
@@ -979,13 +1049,30 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing[1],
     maxHeight: 200,
     zIndex: 1000,
-    ...theme.shadows.lg,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    overflow: 'hidden',
+  },
+  dropdownScrollView: {
+    height: 195,
+    width: '100%',
+  },
+  dropdownScrollContent: {
+    flexGrow: 0,
+  },
+  dropdownNonScrollContent: {
+    flex: 1,
   },
   dropdownOption: {
     paddingHorizontal: theme.spacing[3],
     paddingVertical: theme.spacing[2],
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.borderLight,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   dropdownOptionSelected: {
     backgroundColor: theme.colors.primary + '10',
@@ -1320,6 +1407,51 @@ const styles = StyleSheet.create({
     color: theme.colors.white,
     fontSize: theme.typography.base,
     fontWeight: theme.typography.medium,
+  },
+  modalDropdownContainer: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.lg,
+    width: '100%',
+    maxWidth: 400,
+    maxHeight: '70%',
+    overflow: 'hidden',
+    ...theme.shadows.xl,
+    flexDirection: 'column',
+    minHeight: 250,
+  },
+  modalDropdownHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing[4],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderLight,
+    backgroundColor: theme.colors.white,
+  },
+  modalDropdownTitle: {
+    fontSize: theme.typography.lg,
+    fontWeight: theme.typography.semibold,
+    color: theme.colors.textPrimary,
+  },
+  modalDropdownCloseButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.gray100,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalDropdownCloseText: {
+    fontSize: theme.typography.lg,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.bold,
+  },
+  modalDropdownScrollView: {
+    maxHeight: 400,
+    minHeight: 200,
+  },
+  modalDropdownScrollContent: {
+    paddingBottom: theme.spacing[2],
   },
 });
 

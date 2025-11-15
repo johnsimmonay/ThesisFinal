@@ -257,7 +257,9 @@ const MoreScreen: React.FC = () => {
             <Text style={styles.actionIconText}>⚙️</Text>
           </View>
           <View style={styles.actionContent}>
-          <Text style={styles.actionTitle}>Settings</Text>
+          <Text style={styles.actionTitle}>
+            {user?.role === 'anonymous' ? 'Language' : 'Settings'}
+          </Text>
           <Text style={styles.actionDescription}>{t('appPreferences')}</Text>
           </View>
           <Text style={styles.actionArrow}>›</Text>
@@ -291,14 +293,18 @@ const MoreScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Settings</Text>
+              <Text style={styles.modalTitle}>
+                {user?.role === 'anonymous' ? 'Language' : 'Settings'}
+              </Text>
               <TouchableOpacity style={styles.modalClose} onPress={() => setShowSettings(false)}>
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.modalSection}>
-              <Text style={styles.sectionTitle}>{t('language')}</Text>
+              {user?.role !== 'anonymous' && (
+                <Text style={styles.sectionTitle}>{t('language')}</Text>
+              )}
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity
                   style={[styles.langPill, lang === 'en' && styles.langPillActive]}
@@ -318,6 +324,26 @@ const MoreScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* Change Password (Admin and Superadmin only) */}
+            {(user?.role === 'admin' || user?.role === 'superadmin') && (
+              <View style={styles.modalSection}>
+                <Text style={styles.sectionTitle}>Change Password</Text>
+                <TouchableOpacity
+                  style={styles.settingItem}
+                  onPress={() => {
+                    Alert.alert(
+                      'Change Password',
+                      'Please contact your system administrator to change your password.',
+                      [{ text: 'OK' }]
+                    );
+                  }}
+                >
+                  <Text style={styles.settingItemText}>Change Password</Text>
+                  <Text style={styles.settingItemArrow}>›</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -786,6 +812,26 @@ const styles = StyleSheet.create({
     color: theme.colors.white,
     fontWeight: theme.typography.semibold,
     fontSize: theme.typography.base,
+  },
+  settingItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
+    backgroundColor: theme.colors.gray50,
+    borderRadius: theme.borderRadius.md,
+    marginTop: theme.spacing[2],
+  },
+  settingItemText: {
+    fontSize: theme.typography.base,
+    color: theme.colors.textPrimary,
+    fontWeight: theme.typography.medium,
+  },
+  settingItemArrow: {
+    fontSize: theme.typography.xl,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.typography.bold,
   },
 });
 

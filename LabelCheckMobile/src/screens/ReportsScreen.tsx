@@ -39,6 +39,7 @@ const ReportsScreen: React.FC = () => {
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [stats, setStats] = useState<any>(null);
   const isFocused = useIsFocused();
   const { t } = useLanguage();
@@ -198,30 +199,81 @@ const ReportsScreen: React.FC = () => {
     );
   };
 
-  const renderFilters = () => (
-    <View style={styles.filtersContainer}>
-      <Text style={styles.filtersTitle}>Filter by Status</Text>
-      <View style={styles.filterButtons}>
-        {['all', 'pending', 'reviewed', 'resolved', 'dismissed'].map((status) => (
-          <TouchableOpacity
-            key={status}
-            style={[
-              styles.filterButton,
-              statusFilter === status && styles.filterButtonActive
-            ]}
-            onPress={() => setStatusFilter(status)}
-          >
-            <Text style={[
-              styles.filterButtonText,
-              statusFilter === status && styles.filterButtonTextActive
-            ]}>
-              {status === 'all' ? 'All' : getStatusText(status)}
-            </Text>
-          </TouchableOpacity>
-        ))}
+  const renderDropdown = (
+    label: string,
+    value: string,
+    options: Array<{ key: string; label: string }>,
+    visible: boolean,
+    onToggle: () => void,
+    onSelect: (option: string) => void,
+    zIndex: number = 10
+  ) => {
+    return (
+      <View style={[styles.dropdownContainer, { zIndex: visible ? zIndex : 10 }]}>
+        <TouchableOpacity
+          style={styles.dropdownButton}
+          onPress={onToggle}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.dropdownLabel}>{label}:</Text>
+          <Text style={styles.dropdownValue}>{value}</Text>
+          <Text style={styles.dropdownArrow}>{visible ? '▲' : '▼'}</Text>
+        </TouchableOpacity>
+        {visible && (
+          <View style={[styles.dropdownOptions, { zIndex: zIndex + 1 }]}>
+            {options.map((option) => (
+              <TouchableOpacity
+                key={option.key}
+                style={[
+                  styles.dropdownOption,
+                  value === option.label && styles.dropdownOptionSelected
+                ]}
+                onPress={() => {
+                  onSelect(option.key);
+                  onToggle();
+                }}
+              >
+                <Text style={[
+                  styles.dropdownOptionText,
+                  value === option.label && styles.dropdownOptionTextSelected
+                ]}>
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
       </View>
-    </View>
-  );
+    );
+  };
+
+  const renderFilters = () => {
+    const statusOptions = [
+      { key: 'all', label: 'All' },
+      { key: 'pending', label: 'Pending' },
+      { key: 'reviewed', label: 'Reviewed' },
+      { key: 'resolved', label: 'Resolved' },
+      { key: 'dismissed', label: 'Dismissed' },
+    ];
+
+    const selectedLabel = statusFilter === 'all' 
+      ? 'All' 
+      : getStatusText(statusFilter);
+
+    return (
+      <View style={styles.filtersContainer}>
+        {renderDropdown(
+          'Status',
+          selectedLabel,
+          statusOptions,
+          showStatusDropdown,
+          () => setShowStatusDropdown(!showStatusDropdown),
+          (status) => setStatusFilter(status),
+          showStatusDropdown ? 20 : 10
+        )}
+      </View>
+    );
+  };
 
   if (loading && reports.length === 0) {
     return (
@@ -529,34 +581,72 @@ const styles = StyleSheet.create({
     padding: theme.spacing[5],
     borderRadius: theme.borderRadius.lg,
     ...theme.shadows.base,
+    zIndex: 1,
   },
-  filtersTitle: {
-    fontSize: theme.typography.lg,
-    fontWeight: theme.typography.semibold,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing[4],
+  dropdownContainer: {
+    flex: 1,
+    position: 'relative',
+    zIndex: 100,
   },
-  filterButtons: {
+  dropdownButton: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
-  },
-  filterButton: {
-    paddingHorizontal: theme.spacing[4],
+    alignItems: 'center',
+    backgroundColor: theme.colors.gray50,
+    paddingHorizontal: theme.spacing[3],
     paddingVertical: theme.spacing[2],
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.gray100,
+    borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
-  filterButtonActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  filterButtonText: {
-    fontSize: theme.typography.sm,
+  dropdownLabel: {
+    fontSize: theme.typography.xs,
     color: theme.colors.textSecondary,
-    fontWeight: theme.typography.medium,
+    marginRight: theme.spacing[1],
   },
-  filterButtonTextActive: {
-    color: theme.colors.white,
+  dropdownValue: {
+    flex: 1,
+    fontSize: theme.typography.sm,
+    fontWeight: theme.typography.medium,
+    color: theme.colors.textPrimary,
+  },
+  dropdownArrow: {
+    fontSize: theme.typography.xs,
+    color: theme.colors.textSecondary,
+  },
+  dropdownOptions: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginTop: theme.spacing[1],
+    maxHeight: 200,
+    zIndex: 10000,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  dropdownOption: {
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderLight,
+  },
+  dropdownOptionSelected: {
+    backgroundColor: theme.colors.primary + '10',
+  },
+  dropdownOptionText: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textPrimary,
+  },
+  dropdownOptionTextSelected: {
+    color: theme.colors.primary,
+    fontWeight: theme.typography.semibold,
   },
   emptyContainer: {
     flex: 1,
