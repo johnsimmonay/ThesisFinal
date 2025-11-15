@@ -93,6 +93,11 @@ const AppNavigator: React.FC = () => {
         {isSuperadmin ? (
           <>
             <Tab.Screen 
+              name="History" 
+              component={HistoryScreen}
+              options={{ tabBarLabel: 'History' }}
+            />
+            <Tab.Screen 
               name="Schools" 
               component={SchoolsStack}
             options={{ tabBarLabel: 'Schools' }}

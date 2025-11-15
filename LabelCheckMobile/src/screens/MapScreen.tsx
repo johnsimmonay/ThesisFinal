@@ -37,6 +37,48 @@ const MapScreen: React.FC = () => {
   const { t } = useLanguage();
   const [mapRegion, setMapRegion] = useState(defaultRegion);
 
+  // Calculate region to fit all schools with coordinates
+  const calculateRegionFromSchools = (schoolsData: SchoolData[]) => {
+    const schoolsWithCoords = schoolsData.filter(s => s.coordinates);
+    
+    if (schoolsWithCoords.length === 0) {
+      return defaultRegion;
+    }
+
+    if (schoolsWithCoords.length === 1) {
+      const coord = schoolsWithCoords[0].coordinates!;
+      return {
+        latitude: coord.latitude,
+        longitude: coord.longitude,
+        latitudeDelta: 0.1,
+        longitudeDelta: 0.1,
+      };
+    }
+
+    // Calculate bounds for multiple schools
+    const latitudes = schoolsWithCoords.map(s => s.coordinates!.latitude);
+    const longitudes = schoolsWithCoords.map(s => s.coordinates!.longitude);
+    
+    const minLat = Math.min(...latitudes);
+    const maxLat = Math.max(...latitudes);
+    const minLng = Math.min(...longitudes);
+    const maxLng = Math.max(...longitudes);
+
+    const centerLat = (minLat + maxLat) / 2;
+    const centerLng = (minLng + maxLng) / 2;
+    
+    // Add padding (20% on each side)
+    const latDelta = Math.max((maxLat - minLat) * 1.4, 0.05);
+    const lngDelta = Math.max((maxLng - minLng) * 1.4, 0.05);
+
+    return {
+      latitude: centerLat,
+      longitude: centerLng,
+      latitudeDelta: latDelta,
+      longitudeDelta: lngDelta,
+    };
+  };
+
   // Force reload data when screen is focused
   useFocusEffect(
     React.useCallback(() => {
@@ -57,21 +99,36 @@ const MapScreen: React.FC = () => {
       // Try to load from API first
       try {
         const data = await authAPI.getMapSchools();
-        console.log('API data loaded:', data.length, 'schools');
-        setSchools(data);
-        // If no schools with coordinates, fallback to sample below
-        const withCoords = (data || []).filter((s: any) => s.coordinates);
-        if (!withCoords.length) {
-          throw new Error('No schools with coordinates from API');
-        }
-        // Center to default region on successful load
-        setMapRegion(defaultRegion);
+        console.log('API data loaded:', (data || []).length, 'schools');
+        console.log('Schools data:', JSON.stringify(data, null, 2));
+        
+        const validData = (data || []).filter((school: SchoolData) => {
+          if (!school.coordinates) {
+            console.log(`School ${school.school} has no coordinates`);
+            return false;
+          }
+          const { latitude, longitude } = school.coordinates;
+          if (isNaN(latitude) || isNaN(longitude)) {
+            console.log(`School ${school.school} has invalid coordinates:`, school.coordinates);
+            return false;
+          }
+          return true;
+        });
+        
+        console.log('Valid schools with coordinates:', validData.length);
+        setSchools(validData);
+        
+        // Calculate and set region based on schools
+        const newRegion = calculateRegionFromSchools(validData);
+        console.log('Setting map region to:', newRegion);
+        setMapRegion(newRegion);
         return;
       } catch (apiError) {
-        console.log('API not available or returned no coords, using sample data');
+        const errorMessage = apiError instanceof Error ? apiError.message : String(apiError);
+        console.log('API error while loading map data:', errorMessage);
       }
 
-      // Fallback to sample data if API fails
+      // If API call fails entirely (network/server), show an informative empty state instead of sample data
       const sampleSchools: SchoolData[] = [
         {
           school: 'Manila Science High School',
@@ -105,8 +162,10 @@ const MapScreen: React.FC = () => {
         },
       ];
 
-      console.log('Sample data loaded:', sampleSchools.length, 'schools');
-      setSchools(sampleSchools);
+      // Note: We will no longer auto-fallback to sample data by default to avoid masking misconfiguration.
+      // Uncomment below to enable sample fallback.
+      // setSchools(sampleSchools);
+      setSchools([]);
       setMapRegion(defaultRegion);
     } catch (error: any) {
       console.error('Error loading map data:', error);
@@ -194,8 +253,9 @@ const MapScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <MapView
+        key={`map-${schoolsWithCoordinates.length}`}
         style={styles.map}
-        region={mapRegion}
+        initialRegion={mapRegion}
         showsUserLocation={true}
         showsMyLocationButton={true}
       >

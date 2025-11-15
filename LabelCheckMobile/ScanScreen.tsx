@@ -114,21 +114,8 @@ export default function ScanScreen() {
     try {
       const data = await scanAPI.scanImage(photoUri);
       setResult(data);
-      // Ensure no history persists until user explicitly saves (Option A)
-      if (user && user.role !== 'anonymous') {
-        // Authenticated: cleanup any auto-saved unnamed backend entry
-        try {
-          const history = await scanAPI.getHistory();
-          if (history && history.length > 0) {
-            const latest = history[0];
-            if (!latest.foodName) {
-              await scanAPI.deleteHistoryBulk([latest.id]);
-            }
-          }
-        } catch (cleanupErr) {
-          console.warn('Post-scan cleanup of auto-saved history failed:', cleanupErr);
-        }
-      } else {
+      // Guests: ensure there are no unnamed local entries lingering
+      if (!user || user.role === 'anonymous') {
         // Guest: ensure there are no unnamed local entries lingering
         try {
           const guestHistory = await storage.getGuestHistory();
@@ -243,8 +230,8 @@ export default function ScanScreen() {
           await scanAPI.saveResult(result, productName.trim(), productCategory);
           Alert.alert('Success', 'Scan result saved to history.');
         } catch (err) {
-          console.error('Error in scanAPI.saveResult:', err);
-          Alert.alert('Error', t('failedToSave'));
+          console.error('Error saving scan name:', err);
+          Alert.alert('Error', 'Save failed. Please try again. If this continues, contact support.');
           return;
         }
       } else {
@@ -274,11 +261,11 @@ export default function ScanScreen() {
       setMissingFields([]);
     } catch (error) {
       console.error('Save error:', error);
-      Alert.alert('Error', t('failedToSave'));
+      Alert.alert('Error', 'Save failed. Please try again. If this continues, contact support.');
     }
   };
 
-  // Cancel save handler: simply close modal, do not alter history (Option A)
+  // Cancel save handler: close modal; for authenticated users, remove latest unnamed entry
   const handleCancelSave = async () => {
     try {
       setShowSaveModal(false);

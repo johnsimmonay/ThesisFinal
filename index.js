@@ -62,7 +62,38 @@ app.use('/reports', reportsRoutes);
 const upload = multer({ storage: multer.memoryStorage() });
 
 // Protected scan endpoint - requires authentication
+// Supports two modes:
+// 1) Multipart with `labelImage` to perform OCR and return classification (and save history for non-anonymous)
+// 2) JSON body without image to directly save a result with metadata (foodName, productCategory, imageUri)
 app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, res) => {
+  // If no file but a JSON payload with scanResult is provided, save directly
+  if (!req.file && req.body && (req.body.scanResult || req.is('application/json'))) {
+    try {
+      const scanResult = typeof req.body.scanResult === 'string' ? JSON.parse(req.body.scanResult) : req.body.scanResult;
+      if (!scanResult || !scanResult.category) {
+        return res.status(400).json({ error: 'scanResult is required with category' });
+      }
+      const foodName = req.body.foodName || null;
+      const productCategory = req.body.productCategory || null;
+      const imageUri = req.body.imageUri || null;
+
+      const entry = await ScanHistory.create({
+        userId: req.user?.id || null,
+        school: req.user?.school || null,
+        foodName,
+        productCategory,
+        timestamp: new Date(),
+        scanResult,
+        imageUri,
+      });
+
+      return res.status(201).json({ success: true, id: entry.id });
+    } catch (e) {
+      console.error('Direct save error:', e);
+      return res.status(400).json({ error: 'Invalid payload for direct save', details: e.message });
+    }
+  }
+
   if (!req.file) {
     return res.status(400).json({ error: 'No image uploaded.' });
   }

@@ -12,7 +12,9 @@ import {
   TextInput,
   ScrollView
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { useAuth } from '../contexts/AuthContext';
+import { authAPI } from '../services/api';
 import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, storage, authAPI } from '../services/api';
 import { useIsFocused, useRoute, RouteProp } from '@react-navigation/native';
@@ -27,6 +29,8 @@ interface ScanEntry {
   school?: string;
   timestamp: string;
   scanResult: any;
+  productCategory?: 'Biscuit' | 'Snack' | 'Beverage' | string;
+  school?: string | null;
 }
 
 type SortOption = 'Newest' | 'Oldest' | 'A-Z' | 'Z-A';
