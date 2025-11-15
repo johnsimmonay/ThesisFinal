@@ -10,6 +10,7 @@ import {
   ScrollView 
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { authAPI } from '../services/api';
 import SchoolManagementModal from '../components/SchoolManagementModal';
 import theme from '../styles/theme';
@@ -46,6 +47,7 @@ const SchoolsScreen: React.FC = () => {
   const [showManagementModal, setShowManagementModal] = useState(false);
   const [managementMode, setManagementMode] = useState<'add' | 'edit'>('add');
   const [selectedSchoolForEdit, setSelectedSchoolForEdit] = useState<SchoolData | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     fetchSchoolsWithHistory();
@@ -137,6 +139,36 @@ const SchoolsScreen: React.FC = () => {
     fetchSchoolsWithHistory();
   };
 
+  const handleDeleteSchool = async (school: SchoolData) => {
+    Alert.alert(
+      'Confirm Delete',
+      `Are you sure you want to delete "${school.school}"? This action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await authAPI.deleteSchool(school.id);
+              Alert.alert('Success', 'School deleted successfully.');
+              fetchSchoolsWithHistory();
+            } catch (error: any) {
+              console.error('Delete error:', error);
+              Alert.alert(
+                'Error',
+                error.response?.data?.error || 'Failed to delete school. Please try again.'
+              );
+            } finally {
+              setDeleting(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const getComplianceColor = (category: string) => {
     switch (category) {
       case 'GREEN': return '#4CAF50';
@@ -183,47 +215,69 @@ const SchoolsScreen: React.FC = () => {
     const actualIsActive = calculateIsActive(item.lastScanDate, item.isActive);
     
     return (
-      <TouchableOpacity 
-        style={styles.schoolCard}
-        onPress={() => handleCardPress(item)}
-      >
-        <View style={styles.schoolHeader}>
-          <View style={styles.schoolInfo}>
-            <Text style={styles.schoolName}>{item.school}</Text>
-            <Text style={styles.schoolLocation}>{item.location}</Text>
-            <View style={styles.schoolMeta}>
-              <Text style={styles.username}>Username: {item.username}</Text>
-              <Text style={[styles.status, { color: actualIsActive ? '#4CAF50' : '#F44336' }]}>
-                {actualIsActive ? '● Active' : '○ Inactive'}
-              </Text>
+      <View style={styles.schoolCard}>
+        <TouchableOpacity 
+          onPress={() => handleCardPress(item)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.schoolHeader}>
+            <View style={styles.schoolInfo}>
+              <Text style={styles.schoolName}>{item.school}</Text>
+              <Text style={styles.schoolLocation}>{item.location}</Text>
+              <View style={styles.schoolMeta}>
+                <Text style={styles.username}>Username: {item.username}</Text>
+                <Text style={[styles.status, { color: actualIsActive ? '#4CAF50' : '#F44336' }]}>
+                  {actualIsActive ? '● Active' : '○ Inactive'}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.schoolActions}>
+              <View style={styles.schoolStats}>
+                <Text style={styles.scanCount}>{item.scanCount} scans</Text>
+                {item.lastScanDate && (
+                  <Text style={styles.lastScan}>Last: {formatDate(item.lastScanDate)}</Text>
+                )}
+              </View>
             </View>
           </View>
-          <View style={styles.schoolActions}>
-            <View style={styles.schoolStats}>
-              <Text style={styles.scanCount}>{item.scanCount} scans</Text>
-              {item.lastScanDate && (
-                <Text style={styles.lastScan}>Last: {formatDate(item.lastScanDate)}</Text>
-              )}
-            </View>
-          </View>
-        </View>
 
-        {/* Compliance Statistics */}
-        <View style={styles.complianceStats}>
-          <View style={styles.statItem}>
-            <View style={[styles.statDot, { backgroundColor: '#4CAF50' }]} />
-            <Text style={styles.statText}>{item.complianceStats.green} Green</Text>
+          {/* Compliance Statistics */}
+          <View style={styles.complianceStats}>
+            <View style={styles.statItem}>
+              <View style={[styles.statDot, { backgroundColor: '#4CAF50' }]} />
+              <Text style={styles.statText}>{item.complianceStats.green} Green</Text>
+            </View>
+            <View style={styles.statItem}>
+              <View style={[styles.statDot, { backgroundColor: '#FF9800' }]} />
+              <Text style={styles.statText}>{item.complianceStats.yellow} Yellow</Text>
+            </View>
+            <View style={styles.statItem}>
+              <View style={[styles.statDot, { backgroundColor: '#F44336' }]} />
+              <Text style={styles.statText}>{item.complianceStats.red} Red</Text>
+            </View>
           </View>
-          <View style={styles.statItem}>
-            <View style={[styles.statDot, { backgroundColor: '#FF9800' }]} />
-            <Text style={styles.statText}>{item.complianceStats.yellow} Yellow</Text>
-          </View>
-          <View style={styles.statItem}>
-            <View style={[styles.statDot, { backgroundColor: '#F44336' }]} />
-            <Text style={styles.statText}>{item.complianceStats.red} Red</Text>
-          </View>
+        </TouchableOpacity>
+
+        {/* Action Buttons */}
+        <View style={styles.actionButtons}>
+          <TouchableOpacity
+            style={styles.editButton}
+            onPress={() => handleEditSchool(item)}
+            disabled={deleting}
+          >
+            <Ionicons name="create-outline" size={20} color="#007AFF" />
+            <Text style={styles.editButtonText}>Edit</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.deleteButton}
+            onPress={() => handleDeleteSchool(item)}
+            disabled={deleting}
+          >
+            <Ionicons name="trash-outline" size={20} color="#F44336" />
+            <Text style={styles.deleteButtonText}>Delete</Text>
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -242,11 +296,8 @@ const SchoolsScreen: React.FC = () => {
         <Text style={styles.title}>Schools Overview</Text>
         <View style={styles.headerButtons}>
           <TouchableOpacity style={styles.addButton} onPress={handleAddSchool}>
-            <Text style={styles.addButtonText}>➕</Text>
+            <Ionicons name="add-outline" size={24} color="#fff" />
           </TouchableOpacity>
-        <TouchableOpacity style={styles.refreshButton} onPress={fetchSchoolsWithHistory}>
-          <Text style={styles.refreshButtonText}>🔄</Text>
-        </TouchableOpacity>
         </View>
       </View>
       
@@ -300,10 +351,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addButton: {
+    backgroundColor: '#007AFF',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: 6,
-    marginRight: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   addButtonText: {
     color: '#fff',
@@ -326,12 +379,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     color: '#333',
-  },
-  refreshButton: {
-    padding: 8,
-  },
-  refreshButtonText: {
-    fontSize: 20,
   },
   loadingText: {
     marginTop: 16,
@@ -370,6 +417,43 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
+  actionButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 6,
+    backgroundColor: '#E3F2FD',
+    marginRight: 12,
+  },
+  editButtonText: {
+    color: '#007AFF',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 6,
+    backgroundColor: '#FFEBEE',
+  },
+  deleteButtonText: {
+    color: '#F44336',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
   schoolHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -393,13 +477,6 @@ const styles = StyleSheet.create({
   },
   schoolActions: {
     alignItems: 'flex-end',
-  },
-  editButton: {
-    padding: 8,
-    marginBottom: 8,
-  },
-  editButtonText: {
-    fontSize: 16,
   },
   schoolName: {
     fontSize: 18,

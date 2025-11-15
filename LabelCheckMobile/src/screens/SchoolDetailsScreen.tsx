@@ -10,6 +10,7 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp, CommonActions } from '@react-navigation/native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { authAPI } from '../services/api';
 import theme from '../styles/theme';
 
@@ -43,6 +44,8 @@ const SchoolDetailsScreen: React.FC = () => {
 
   // Form fields
   const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [schoolNameField, setSchoolNameField] = useState('');
   const [location, setLocation] = useState('');
   const [schoolHead, setSchoolHead] = useState('');
@@ -60,6 +63,7 @@ const SchoolDetailsScreen: React.FC = () => {
       setSchool(schoolData);
       // Populate form fields
       setUsername(schoolData.username || '');
+      setPassword(''); // Don't fetch actual password, it's hashed
       setSchoolNameField(schoolData.school || '');
       setLocation(schoolData.location || '');
       setSchoolHead(schoolData.schoolHead || '');
@@ -86,16 +90,25 @@ const SchoolDetailsScreen: React.FC = () => {
 
     setSaving(true);
     try {
-      await authAPI.updateSchool(school.id, {
+      const updateData: any = {
         username: username.trim(),
         school: schoolNameField.trim(),
         location: location.trim(),
         schoolHead: schoolHead.trim(),
         teacherInCharge: teacherInCharge.trim(),
         isActive: isActive,
-      });
+      };
+      
+      // Only include password if it was changed (not empty)
+      if (password.trim()) {
+        updateData.password = password.trim();
+      }
+      
+      await authAPI.updateSchool(school.id, updateData);
       Alert.alert('Success', 'School details updated successfully');
       setIsEditing(false);
+      setPassword(''); // Clear password field after save
+      setShowPassword(false);
       fetchSchoolDetails();
     } catch (error) {
       console.error('Error updating school:', error);
@@ -110,14 +123,14 @@ const SchoolDetailsScreen: React.FC = () => {
     // Use getParent to navigate to the tab navigator
     const parent = navigation.getParent();
     if (parent) {
-      parent.navigate('Scan' as never, { 
+      (parent as any).navigate('Scan', { 
         preSelectedSchool: school?.school 
-      } as never);
+      });
     } else {
       // Fallback: use navigation directly
-      navigation.navigate('Scan' as never, { 
+      (navigation as any).navigate('Scan', { 
         preSelectedSchool: school?.school 
-      } as never);
+      });
     }
   };
 
@@ -189,6 +202,37 @@ const SchoolDetailsScreen: React.FC = () => {
             />
           ) : (
             <Text style={styles.value}>{school.username || 'N/A'}</Text>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.label}>Password</Text>
+          {isEditing ? (
+            <View style={styles.passwordContainer}>
+              <TextInput
+                style={styles.passwordInput}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Leave blank to keep current password"
+                placeholderTextColor={theme.colors.textTertiary}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+              />
+              <TouchableOpacity
+                style={styles.passwordToggle}
+                onPress={() => setShowPassword(!showPassword)}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={theme.colors.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.passwordDisplayContainer}>
+              <Text style={styles.passwordDisplay}>••••••••</Text>
+            </View>
           )}
         </View>
 
@@ -279,6 +323,8 @@ const SchoolDetailsScreen: React.FC = () => {
                 // Reset form fields
                 if (school) {
                   setUsername(school.username || '');
+                  setPassword('');
+                  setShowPassword(false);
                   setSchoolNameField(school.school || '');
                   setLocation(school.location || '');
                   setSchoolHead(school.schoolHead || '');
@@ -387,6 +433,36 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     borderWidth: 1,
     borderColor: theme.colors.border,
+  },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.gray50,
+    borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
+    fontSize: theme.typography.base,
+    color: theme.colors.textPrimary,
+  },
+  passwordToggle: {
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[3],
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  passwordDisplayContainer: {
+    paddingVertical: theme.spacing[2],
+  },
+  passwordDisplay: {
+    fontSize: theme.typography.base,
+    color: theme.colors.textPrimary,
+    letterSpacing: 2,
+    fontFamily: 'monospace',
   },
   statusContainer: {
     flexDirection: 'row',

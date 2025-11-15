@@ -188,7 +188,7 @@ router.post('/schools/add', authenticateToken, async (req, res) => {
   if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' });
   
   try {
-    const { username, password, school, location } = req.body;
+    const { username, password, school, location, schoolHead, teacherInCharge } = req.body;
     
     // Validation
     if (!username || !password || !school) {
