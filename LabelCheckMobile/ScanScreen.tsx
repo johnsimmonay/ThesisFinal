@@ -699,14 +699,20 @@ const styles = StyleSheet.create({
   saveButton: {
     backgroundColor: theme.colors.success,
     paddingVertical: theme.spacing[4],
+    paddingHorizontal: theme.spacing[4],
     borderRadius: theme.borderRadius.lg,
     alignItems: 'center',
     ...theme.shadows.base,
+    width: '100%',
+    alignSelf: 'stretch',
+    justifyContent: 'center',
   },
   saveButtonText: {
     color: theme.colors.white,
     fontSize: theme.typography.base,
     fontWeight: theme.typography.semibold,
+    textAlign: 'center',
+    width: '100%',
   },
   modalOverlay: {
     flex: 1,

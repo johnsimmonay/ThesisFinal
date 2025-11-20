@@ -355,22 +355,29 @@ router.get('/map/schools', authenticateToken, async (req, res) => {
     // Get compliance data for each school
     const schoolsWithCompliance = await Promise.all(
       schools.map(async (school) => {
-        // Get the latest scan for this school
-        const latestScan = await ScanHistory.findOne({
+        // Fetch scan history for this school ordered by most recent
+        const scanHistory = await ScanHistory.findAll({
           where: { school: school.school },
+          attributes: ['timestamp', 'scanResult'],
           order: [['timestamp', 'DESC']],
         });
 
         let compliance = 'NoData';
         let lastScanDate = null;
 
-        if (latestScan) {
-          lastScanDate = latestScan.timestamp;
-          
-          // Determine compliance based on the latest scan
-          const scanResult = latestScan.scanResult;
-          if (scanResult && scanResult.category) {
-            compliance = scanResult.category; // GREEN, YELLOW, or RED
+        if (scanHistory.length > 0) {
+          const severity = { GREEN: 1, YELLOW: 2, RED: 3 };
+          lastScanDate = scanHistory[0].timestamp;
+
+          let worstScore = 0;
+          for (const entry of scanHistory) {
+            const category = entry.scanResult?.category;
+            const score = severity[category];
+            if (score && score > worstScore) {
+              compliance = category;
+              worstScore = score;
+              if (category === 'RED') break;
+            }
           }
         }
 
