@@ -233,7 +233,7 @@ export default function ScanScreen() {
       return;
     }
     if (!productCategory) {
-      Alert.alert('Category Required', 'Please select a product category (Biscuit, Snack, or Beverage)');
+      Alert.alert('Category Required', 'Please select a product category (Food or Beverage)');
       return;
     }
     try {
@@ -426,6 +426,9 @@ export default function ScanScreen() {
             <Text style={styles.modalSubtitle}>
               {t('enterManuallyPrompt')}:
             </Text>
+            <Text style={styles.modalNote}>
+              {t('missingFieldZeroNote') || 'Set the nutrient value to 0 if it is not listed on the label.'}
+            </Text>
             
             {missingFields.map((field) => (
               <View key={field} style={styles.inputContainer}>
@@ -478,7 +481,7 @@ export default function ScanScreen() {
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Product Category *</Text>
               <View style={styles.categoryContainer}>
-                {['Biscuit', 'Snack', 'Beverage'].map((cat) => (
+                {['Food', 'Beverage'].map((cat) => (
                   <TouchableOpacity
                     key={cat}
                     style={[
@@ -730,6 +733,13 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     marginBottom: theme.spacing[5],
     lineHeight: theme.typography.base * 1.5,
+  },
+  modalNote: {
+    fontSize: theme.typography.sm,
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing[4],
+    fontStyle: 'italic',
+    lineHeight: theme.typography.base * 1.4,
   },
   inputContainer: {
     marginBottom: theme.spacing[4],

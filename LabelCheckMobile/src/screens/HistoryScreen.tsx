@@ -30,7 +30,7 @@ interface ScanEntry {
 }
 
 type SortOption = 'Newest' | 'Oldest' | 'A-Z' | 'Z-A';
-type CategoryFilter = 'All' | 'Biscuit' | 'Snack' | 'Beverage';
+type CategoryFilter = 'All' | 'Food' | 'Beverage';
 
 type HistoryRouteParams = {
   preSelectedSchool?: string;
@@ -546,7 +546,7 @@ const HistoryScreen: React.FC = () => {
     );
   }
 
-  const categoryOptions: CategoryFilter[] = ['All', 'Biscuit', 'Snack', 'Beverage'];
+  const categoryOptions: CategoryFilter[] = ['All', 'Food', 'Beverage'];
   const sortOptions: SortOption[] = ['Newest', 'Oldest', 'A-Z', 'Z-A'];
 
   return (

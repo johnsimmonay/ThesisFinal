@@ -107,7 +107,7 @@ Key features include scanning nutrition labels, automatic analysis, health class
 ### Viewing Scan History
 
 1. Tap "History" tab → View all scanned products
-2. Use filters: Category (Biscuit/Snack/Beverage), School (Superadmin only), Compliance (GREEN/YELLOW/RED)
+2. Use filters: Category (Food/Beverage), School (Superadmin only), Compliance (GREEN/YELLOW/RED)
 3. Sort by: Newest, Oldest, A-Z, or Z-A
 4. Tap any entry to view details and edit product name
 5. Delete: Swipe left or use bulk selection mode
