@@ -1,41 +1,83 @@
-# LabelCheck
+# LabelCheck — AI-Powered Food Label Compliance Scanner
 
-A full-stack mobile application that scans and analyzes nutritional labels on food products to help users make informed dietary choices.
+LabelCheck is an **AI-powered mobile application** that uses **Optical Character Recognition (OCR)** and automated decision logic to analyze food nutrition labels and classify their health compliance in real time.
 
-## 🍎 Features
+The project demonstrates an **end-to-end AI pipeline**, from image input to structured nutritional analysis and classification, integrated into a production-style mobile application.
 
-- **Mobile App**: React Native app for capturing food label images
-- **OCR Processing**: Google Cloud Vision API for text extraction
-- **Nutritional Analysis**: Automatic parsing of key nutritional values
-- **Health Classification**: Three-tier system (GREEN/YELLOW/RED) based on nutritional thresholds
-- **Real-time Results**: Instant feedback with visual indicators
+---
 
-## 📱 Supported Nutritional Components
+## 🧠 AI / ML System Overview
 
-- **Total Carbohydrates** (g)
-- **Sodium** (mg)
-- **Saturated Fat** (g)
-- **Trans Fat** (g)
+**Input**
+- Image of a food nutrition label captured via mobile camera
 
-## 🎯 Health Classification System
+**Processing Pipeline**
+1. **OCR-based text extraction** using Google Cloud Vision API  
+2. **Text preprocessing & normalization** of nutritional values  
+3. **Automated classification logic** based on nutritional thresholds  
+4. **Health risk assessment** mapped to categorical outputs
+
+**Output**
+- Health classification: **GREEN / YELLOW / RED**  
+- Extracted nutritional values  
+- Visual indicators for compliance status
+
+---
+
+## 🔍 AI Techniques Used
+
+- **Computer Vision**: OCR for text extraction from real-world label images  
+- **Information Extraction**: Parsing structured nutritional data from raw OCR output  
+- **Rule-based Decision System**: Nutritional classification based on domain thresholds  
+- **Pipeline Integration**: Mobile → Backend → AI processing → User feedback
+
+> _Note: The architecture supports future integration of ML models for adaptive classification._
+
+---
+
+## 📊 Supported Nutritional Components
+
+- **Total Carbohydrates (g)**  
+- **Sodium (mg)**  
+- **Saturated Fat (g)**  
+- **Trans Fat (g)**
+
+---
+
+## 🎯 Health Classification Logic
 
 ### GREEN (Healthy)
-- Sat Fat: ≤ 3g
-- Trans Fat: 0g
-- Total Carb: ≤ 10g
-- Sodium: ≤ 120mg
+- Saturated Fat ≤ 3g  
+- Trans Fat = 0g  
+- Total Carbohydrates ≤ 10g  
+- Sodium ≤ 120mg
 
 ### YELLOW (Moderate)
-- Sat Fat: 3-5g
-- Trans Fat: 0g
-- Total Carb: 10-20g
-- Sodium: 120-200mg
+- Saturated Fat: 3–5g  
+- Trans Fat = 0g  
+- Total Carbohydrates: 10–20g  
+- Sodium: 120–200mg
 
 ### RED (Unhealthy)
-- Sat Fat: > 5g
-- Trans Fat: > 0g
-- Total Carb: > 20g
-- Sodium: > 200mg
+- Saturated Fat > 5g  
+- Trans Fat > 0g  
+- Total Carbohydrates > 20g  
+- Sodium > 200mg
+
+---
+
+## 🧪 Evaluation & Results
+
+- Successfully extracts nutritional information from real-world food label images  
+- Demonstrates a reliable end-to-end OCR → parsing → classification pipeline  
+- Includes evaluation scripts and ground truth data for OCR and field extraction validation
+
+**Evaluation tools**
+- `evaluate_ocr.js` — OCR accuracy assessment  
+- `evaluate_fields.js` — field extraction accuracy  
+- `ground_truth.csv` — labeled test data
+
+---
 
 ## 🏗️ Project Structure
 
@@ -52,13 +94,22 @@ LabelCheck-main/
     └── package.json          # Server dependencies
 ```
 
+---
+
+## 📱 Mobile Application
+
+- Built with **React Native**  
+- Captures food label images and uploads to backend  
+- Displays classification results with color-coded indicators
+
+---
+
 ## 🚀 Quick Start
 
 ### Prerequisites
 
 - Node.js (>= 18)
 - React Native development environment
-- Android Studio (for Android development)
 - Google Cloud Vision API key
 
 ### Backend Setup
