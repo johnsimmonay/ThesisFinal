@@ -5,19 +5,19 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
   Image,
   Modal,
   ActivityIndicator,
   FlatList,
   Platform,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { theme } from '../styles/theme';
 import { authAPI } from '../services/api';
-import RNFS from 'react-native-fs';
+import { saveExportFile } from '../services/fileExport';
 
 const MoreScreen: React.FC = () => {
   const { user, logout } = useAuth();
@@ -111,82 +111,19 @@ const MoreScreen: React.FC = () => {
     }
   };
 
-  // Base64 encoding function for React Native
-  const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
-    const bytes = new Uint8Array(buffer);
-    let binary = '';
-    for (let i = 0; i < bytes.byteLength; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    // Simple base64 encoding
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-    let result = '';
-    let i = 0;
-    while (i < binary.length) {
-      const a = binary.charCodeAt(i++);
-      const b = i < binary.length ? binary.charCodeAt(i++) : 0;
-      const c = i < binary.length ? binary.charCodeAt(i++) : 0;
-      const bitmap = (a << 16) | (b << 8) | c;
-      result += chars.charAt((bitmap >> 18) & 63);
-      result += chars.charAt((bitmap >> 12) & 63);
-      result += i - 2 < binary.length ? chars.charAt((bitmap >> 6) & 63) : '=';
-      result += i - 1 < binary.length ? chars.charAt(bitmap & 63) : '=';
-    }
-    return result;
-  };
-
   const performExport = async (schoolNames: string[] | null = null) => {
     setExporting(true);
     try {
       // Call export API - handle type compatibility
       const arrayBuffer = await authAPI.exportHistory(schoolNames as any);
       
-      // Convert ArrayBuffer to base64
-      const base64Data = arrayBufferToBase64(arrayBuffer);
-
       // Generate filename
       const dateStr = new Date().toISOString().split('T')[0];
       const filename = user?.role === 'superadmin'
         ? `ScanHistory_${dateStr}.xlsx`
         : `ScanHistory_${user?.school || 'Unknown'}_${dateStr}.xlsx`;
 
-      // Determine save location based on platform
-      // Android: Save to Downloads folder for easy access
-      // iOS: Save to Documents folder
-      let saveDirectory: string;
-      let locationMessage: string;
-      
-      if (Platform.OS === 'android') {
-        // Use DownloadDirectoryPath if available, otherwise use external storage
-        try {
-          saveDirectory = RNFS.DownloadDirectoryPath || '/storage/emulated/0/Download';
-          locationMessage = 'Downloads folder';
-        } catch (e) {
-          // Fallback to DocumentDirectoryPath if Downloads is not accessible
-          saveDirectory = RNFS.DocumentDirectoryPath;
-          locationMessage = 'Documents folder';
-        }
-      } else {
-        // iOS: Use Documents directory
-        saveDirectory = RNFS.DocumentDirectoryPath;
-        locationMessage = 'Documents folder';
-      }
-
-      // Ensure directory exists
-      const dirExists = await RNFS.exists(saveDirectory);
-      if (!dirExists) {
-        await RNFS.mkdir(saveDirectory);
-      }
-
-      // Save file
-      const filePath = `${saveDirectory}/${filename}`;
-      await RNFS.writeFile(filePath, base64Data, 'base64');
-
-      // Verify file exists
-      const fileExists = await RNFS.exists(filePath);
-      if (!fileExists) {
-        throw new Error('File was not created successfully');
-      }
+      const locationMessage = await saveExportFile(arrayBuffer, filename);
 
       // Show success message with file location
       Alert.alert(

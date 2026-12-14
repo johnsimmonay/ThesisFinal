@@ -5,16 +5,34 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Dimensions,
   Image,
+  Pressable,
 } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Alert } from '../utils/alert';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 
-const { width } = Dimensions.get('window');
+// The hosted web demo shows one-tap sign-in for each role. These are public demo
+// accounts (set at build time), not real credentials.
+// Read as literal process.env.X expressions so webpack's DefinePlugin can replace them.
+const readEnv = (read: () => string | undefined) => {
+  try {
+    return read() || '';
+  } catch {
+    return '';
+  }
+};
+const DEMO_MODE = readEnv(() => process.env.DEMO_MODE) === 'true';
+const DEMO_PASSWORD = readEnv(() => process.env.DEMO_PASSWORD);
+const DEMO_ACCOUNTS = [
+  { username: 'demo_admin', labelKey: 'demoSchoolAdmin', icon: 'school-outline' },
+  { username: 'demo_superadmin', labelKey: 'demoSuperadmin', icon: 'shield-checkmark-outline' },
+];
+
 
 const LoginScreen: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -23,20 +41,25 @@ const LoginScreen: React.FC = () => {
   const [isAnonymousLoggingIn, setIsAnonymousLoggingIn] = useState(false);
   
   const { login, anonymousLogin } = useAuth();
+  const { t } = useLanguage();
+  const busy = isLoggingIn || isAnonymousLoggingIn;
 
   const handleLogin = async () => {
-    if (!username.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please enter both username and password');
+    if (!username.trim() || !password) {
+      Alert.alert(t('signInFailed'), t('enterUsernamePassword'));
       return;
     }
+    await signIn(username.trim(), password);
+  };
+
+  // Passwords are sent exactly as typed (spaces can be part of a password).
+  const signIn = async (name: string, pass: string) => {
     try {
       setIsLoggingIn(true);
-      await login(username.trim(), password.trim());
+      await login(name, pass);
     } catch (error: any) {
-      Alert.alert(
-        'Login Failed',
-        error.response?.data?.error || 'Invalid username or password'
-      );
+      const message = !error.response ? t('connectionErrorMsg') : t('invalidCredentials');
+      Alert.alert(t('signInFailed'), message);
     } finally {
       setIsLoggingIn(false);
     }
@@ -47,21 +70,14 @@ const LoginScreen: React.FC = () => {
       setIsAnonymousLoggingIn(true);
       await anonymousLogin();
     } catch (error: any) {
-      Alert.alert(
-        'Login Failed',
-        error.response?.data?.error || 'Failed to login anonymously'
-      );
+      Alert.alert(t('signInFailed'), !error.response ? t('connectionErrorMsg') : t('guestSignInFailed'));
     } finally {
       setIsAnonymousLoggingIn(false);
     }
   };
 
   const handleForgotPassword = () => {
-    Alert.alert(
-      'Forgot Password',
-      'Please contact your system administrator to reset your password.',
-      [{ text: 'OK' }]
-    );
+    Alert.alert(t('forgotPassword'), t('forgotPasswordMsg'));
   };
 
   return (
@@ -76,19 +92,19 @@ const LoginScreen: React.FC = () => {
             <Image source={require('../../assets/mobile_app.png')} style={{ width: 60, height: 60, resizeMode: 'contain' }} />
           </View>
           <Text style={styles.title}>LabelCheck</Text>
-          <Text style={styles.subtitle}>Food Label Scanner</Text>
+          <Text style={styles.subtitle}>{t('appTagline')}</Text>
         </View>
 
         {/* Login Form */}
         <View style={styles.form}>
-          <Text style={styles.formTitle}>Sign In</Text>
+          <Text style={styles.formTitle} accessibilityRole="header">{t('signIn')}</Text>
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Username</Text>
+            <Text style={styles.label}>{t('username')}</Text>
             <TextInput
               style={styles.input}
               value={username}
               onChangeText={setUsername}
-              placeholder="Enter your username"
+              placeholder={t('enterUsername')}
               placeholderTextColor="#9ca3af"
               autoCapitalize="none"
               autoCorrect={false}
@@ -97,12 +113,12 @@ const LoginScreen: React.FC = () => {
             />
           </View>
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t('password')}</Text>
             <TextInput
               style={styles.input}
               value={password}
               onChangeText={setPassword}
-              placeholder="Enter your password"
+              placeholder={t('enterPassword')}
               placeholderTextColor="#9ca3af"
               secureTextEntry
               editable={!isLoggingIn && !isAnonymousLoggingIn}
@@ -114,7 +130,7 @@ const LoginScreen: React.FC = () => {
             onPress={handleForgotPassword}
             disabled={isLoggingIn || isAnonymousLoggingIn}
           >
-            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+            <Text style={styles.forgotPasswordText}>{t('forgotPassword')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.loginButton, isLoggingIn && styles.disabledButton]}
@@ -125,7 +141,7 @@ const LoginScreen: React.FC = () => {
             {isLoggingIn ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.loginButtonText}>Sign In</Text>
+              <Text style={styles.loginButtonText}>{t('signIn')}</Text>
             )}
           </TouchableOpacity>
           <TouchableOpacity
@@ -137,14 +153,33 @@ const LoginScreen: React.FC = () => {
             {isAnonymousLoggingIn ? (
               <ActivityIndicator color="#6366f1" />
             ) : (
-              <Text style={styles.anonymousButtonText}>Continue as Guest</Text>
+              <Text style={styles.anonymousButtonText}>{t('continueAsGuest')}</Text>
             )}
           </TouchableOpacity>
         </View>
-        {/* Minimal Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Guest access is limited</Text>
+          <Text style={styles.footerText}>{t('guestCanDo')}</Text>
         </View>
+
+        {DEMO_MODE && DEMO_PASSWORD ? (
+          <View style={styles.demoBox}>
+            <Text style={styles.demoTitle}>{t('demoTitle')}</Text>
+            <View style={styles.demoRow}>
+              {DEMO_ACCOUNTS.map((account) => (
+                <Pressable
+                  key={account.username}
+                  style={({ pressed }) => [styles.demoButton, busy && styles.disabledButton, pressed && { opacity: 0.8 }]}
+                  onPress={() => signIn(account.username, DEMO_PASSWORD)}
+                  disabled={busy}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name={account.icon} size={18} color="#4f46e5" />
+                  <Text style={styles.demoButtonText}>{t(account.labelKey)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -260,6 +295,29 @@ const styles = StyleSheet.create({
   disabledButton: {
     opacity: 0.6,
   },
+  demoBox: {
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: '#eef2ff',
+    borderWidth: 1,
+    borderColor: '#c7d2fe',
+  },
+  demoTitle: { fontSize: 14, color: '#312e81', textAlign: 'center', marginBottom: 12, lineHeight: 20 },
+  demoRow: { flexDirection: 'row', gap: 12 },
+  demoButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#c7d2fe',
+  },
+  demoButtonText: { color: '#4f46e5', fontWeight: '600', fontSize: 14 },
   footer: {
     alignItems: 'center',
     marginTop: 20,

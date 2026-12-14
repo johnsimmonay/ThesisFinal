@@ -1,7 +1,13 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, View, StyleSheet, Text, StatusBar } from 'react-native';
+import {
+  ActivityIndicator,
+  View,
+  StyleSheet,
+  Text,
+  StatusBar,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
@@ -12,10 +18,10 @@ import HomeScreen from './src/screens/HomeScreen';
 import MoreScreen from './src/screens/MoreScreen';
 import ScanScreen from './ScanScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
-import SchoolsScreen from './src/screens/SchoolsScreen';
 import SchoolsStack from './src/navigation/SchoolsStack';
 import ReportsScreen from './src/screens/ReportsScreen';
 import MapScreen from './src/screens/MapScreen';
+import ServerWakeBanner from './src/components/ServerWakeBanner';
 
 const Tab = createBottomTabNavigator();
 
@@ -34,102 +40,163 @@ const AppNavigator: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <NavigationContainer>
-        <LoginScreen />
-      </NavigationContainer>
+      <SafeAreaProvider>
+        <SafeAreaView
+          style={{ flex: 1 }}
+          edges={['top', 'bottom', 'left', 'right']}
+        >
+          <ServerWakeBanner />
+          <NavigationContainer>
+            <LoginScreen />
+          </NavigationContainer>
+        </SafeAreaView>
+      </SafeAreaProvider>
     );
   }
 
   // Determine which tabs to show based on role
   const isSuperadmin = user?.role === 'superadmin';
-  const isAdmin = user?.role === 'admin';
   const isGuest = user?.role === 'anonymous';
-  // Guest or anonymous: show History, not Schools
+  // Superadmins review everyone's history and reports; schools and guests scan.
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
-      <NavigationContainer>
-      <Tab.Navigator
-        screenOptions={({ route }: { route: RouteProp<any, string> }) => ({
-          headerShown: false,
-          tabBarStyle: styles.tabBar,
-          tabBarActiveTintColor: '#6366f1',
-          tabBarInactiveTintColor: '#9ca3af',
-          tabBarLabelStyle: styles.tabBarLabel,
-          tabBarItemStyle: { paddingVertical: 6, flex: 1 },
-          tabBarIcon: ({ color, size, focused }: { color: string; size: number; focused: boolean }) => {
-            const iconProps = { color, size };
-            switch (route.name) {
-              case 'Home':
-                return <Ionicons name={focused ? 'home' : 'home-outline'} {...iconProps} />;
-              case 'History':
-                return <Ionicons name={focused ? 'time' : 'time-outline'} {...iconProps} />;
-              case 'Schools':
-                return <Ionicons name={focused ? 'school' : 'school-outline'} {...iconProps} />;
-              case 'Reports':
-                return <Ionicons name={focused ? 'clipboard' : 'clipboard-outline'} {...iconProps} />;
-              case 'Scan':
-                // For superadmin, show history icon; for others, show camera icon
-                const scanIcon = isSuperadmin 
-                  ? (focused ? 'time' : 'time-outline')
-                  : (focused ? 'camera' : 'camera-outline');
-                return <Ionicons name={scanIcon} {...iconProps} />;
-              case 'Map':
-                return <Ionicons name={focused ? 'map' : 'map-outline'} {...iconProps} />;
-              case 'More':
-                return <Ionicons name={focused ? 'ellipsis-horizontal-circle' : 'ellipsis-horizontal-circle-outline'} {...iconProps} />;
-              default:
-                return null;
-            }
-          },
-        })}
+      <SafeAreaView
+        style={{ flex: 1 }}
+        edges={['top', 'bottom', 'left', 'right']}
       >
-        <Tab.Screen 
-          name="Home" 
-          component={HomeScreen}
-          options={{ tabBarLabel: 'Home' }}
-        />
-        {isSuperadmin ? (
-          <>
-            <Tab.Screen 
-              name="Schools" 
-              component={SchoolsStack}
-            options={{ tabBarLabel: 'Schools' }}
+        <ServerWakeBanner />
+        <NavigationContainer>
+          <Tab.Navigator
+            screenOptions={({ route }: { route: RouteProp<any, string> }) => ({
+              headerShown: false,
+              tabBarStyle: styles.tabBar,
+              tabBarActiveTintColor: '#6366f1',
+              tabBarInactiveTintColor: '#9ca3af',
+              tabBarLabelStyle: styles.tabBarLabel,
+              tabBarItemStyle: { flex: 1 },
+              tabBarIcon: ({
+                color,
+                size,
+                focused,
+              }: {
+                color: string;
+                size: number;
+                focused: boolean;
+              }) => {
+                const iconProps = { color, size };
+                switch (route.name) {
+                  case 'Home':
+                    return (
+                      <Ionicons
+                        name={focused ? 'home' : 'home-outline'}
+                        {...iconProps}
+                      />
+                    );
+                  case 'History':
+                    return (
+                      <Ionicons
+                        name={focused ? 'time' : 'time-outline'}
+                        {...iconProps}
+                      />
+                    );
+                  case 'Schools':
+                    return (
+                      <Ionicons
+                        name={focused ? 'school' : 'school-outline'}
+                        {...iconProps}
+                      />
+                    );
+                  case 'Reports':
+                    return (
+                      <Ionicons
+                        name={focused ? 'clipboard' : 'clipboard-outline'}
+                        {...iconProps}
+                      />
+                    );
+                  case 'Scan':
+                    return (
+                      <Ionicons
+                        name={focused ? 'camera' : 'camera-outline'}
+                        {...iconProps}
+                      />
+                    );
+                  case 'Map':
+                    return (
+                      <Ionicons
+                        name={focused ? 'map' : 'map-outline'}
+                        {...iconProps}
+                      />
+                    );
+                  case 'More':
+                    return (
+                      <Ionicons
+                        name={
+                          focused
+                            ? 'ellipsis-horizontal-circle'
+                            : 'ellipsis-horizontal-circle-outline'
+                        }
+                        {...iconProps}
+                      />
+                    );
+                  default:
+                    return null;
+                }
+              },
+            })}
+          >
+            <Tab.Screen
+              name="Home"
+              component={HomeScreen}
+              options={{ tabBarLabel: t('home') }}
             />
-            <Tab.Screen 
-              name="Reports" 
-              component={ReportsScreen}
-            options={{ tabBarLabel: 'Reports' }}
+            {isSuperadmin ? (
+              <>
+                <Tab.Screen
+                  name="Schools"
+                  component={SchoolsStack}
+                  options={{ tabBarLabel: t('schools') }}
+                />
+                <Tab.Screen
+                  name="Reports"
+                  component={ReportsScreen}
+                  options={{ tabBarLabel: t('reports') }}
+                />
+                <Tab.Screen
+                  name="History"
+                  component={HistoryScreen}
+                  options={{ tabBarLabel: t('history') }}
+                />
+              </>
+            ) : (
+              <>
+                <Tab.Screen
+                  name="Scan"
+                  component={ScanScreen}
+                  options={{ tabBarLabel: t('scan') }}
+                />
+                <Tab.Screen
+                  name="History"
+                  component={HistoryScreen}
+                  options={{ tabBarLabel: t('history') }}
+                />
+              </>
+            )}
+            {isSuperadmin || isGuest ? (
+              <Tab.Screen
+                name="Map"
+                component={MapScreen}
+                options={{ tabBarLabel: t('map') }}
+              />
+            ) : null}
+            <Tab.Screen
+              name="More"
+              component={MoreScreen}
+              options={{ tabBarLabel: t('more') }}
             />
-          </>
-        ) : (
-          <Tab.Screen 
-            name="History" 
-            component={HistoryScreen}
-            options={{ tabBarLabel: 'History' }}
-          />
-        )}
-        <Tab.Screen 
-          name="Scan" 
-          component={isSuperadmin ? HistoryScreen : ScanScreen}
-          options={{ tabBarLabel: isSuperadmin ? 'History' : 'Scan' }}
-        />
-        {(isSuperadmin || isGuest) && (
-          <Tab.Screen 
-            name="Map" 
-            component={MapScreen}
-            options={{ tabBarLabel: 'Map' }}
-          />
-        )}
-        <Tab.Screen 
-          name="More" 
-          component={MoreScreen}
-          options={{ tabBarLabel: 'More' }}
-        />
-      </Tab.Navigator>
-    </NavigationContainer>
-    </SafeAreaView>
+          </Tab.Navigator>
+        </NavigationContainer>
+      </SafeAreaView>
     </SafeAreaProvider>
   );
 };
@@ -137,9 +204,9 @@ const AppNavigator: React.FC = () => {
 const App: React.FC = () => (
   <AuthProvider>
     <LanguageProvider>
-      <StatusBar 
-        barStyle="dark-content" 
-        backgroundColor="#1a1a1a" 
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="#1a1a1a"
         translucent={false}
         animated={true}
         hidden={false}
@@ -166,9 +233,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e2e8f0',
-    paddingTop: 8,
-    paddingBottom: 8,
-    height: 80,
+    paddingTop: 6,
+    paddingBottom: 6,
+    height: 68,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
@@ -181,7 +248,6 @@ const styles = StyleSheet.create({
   tabBarLabel: {
     fontSize: 12,
     fontWeight: '600',
-    marginTop: 4,
   },
 });
 

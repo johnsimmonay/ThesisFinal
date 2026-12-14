@@ -8,10 +8,10 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  Alert,
   Dimensions,
   Switch,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { theme } from '../styles/theme';
 import { authAPI } from '../services/api';
 

@@ -1,5 +1,8 @@
-import Geolocation from 'react-native-geolocation-service';
-import { PermissionsAndroid, Platform, Alert } from 'react-native';
+import Geolocation from './geolocation';
+import {
+  PermissionsAndroid,
+  Platform,
+} from 'react-native';
 import { scanAPI } from './api';
 
 interface Location {
@@ -21,7 +24,7 @@ export class LocationService {
   static async requestLocationPermission(): Promise<boolean> {
     console.log('Requesting location permission...');
     
-    if (Platform.OS === 'ios') {
+    if (Platform.OS === 'ios' || Platform.OS === 'web') {
       // iOS permissions are handled by the library
       console.log('iOS platform - permissions handled by library');
       return true;

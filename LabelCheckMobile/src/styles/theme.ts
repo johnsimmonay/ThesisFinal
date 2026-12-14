@@ -5,27 +5,27 @@ export const theme = {
     primary: '#6366f1',
     primaryLight: '#818cf8',
     primaryDark: '#4f46e5',
-    
+
     // Secondary colors
     secondary: '#f59e0b',
     secondaryLight: '#fbbf24',
     secondaryDark: '#d97706',
-    
+
     // Success colors
     success: '#10b981',
     successLight: '#34d399',
     successDark: '#059669',
-    
+
     // Warning colors
     warning: '#f59e0b',
     warningLight: '#fbbf24',
     warningDark: '#d97706',
-    
+
     // Error colors
     error: '#ef4444',
     errorLight: '#f87171',
     errorDark: '#dc2626',
-    
+
     // Neutral colors
     white: '#ffffff',
     gray50: '#f8fafc',
@@ -39,24 +39,24 @@ export const theme = {
     gray800: '#1e293b',
     gray900: '#0f172a',
     black: '#000000',
-    
+
     // Background colors
     background: '#f8fafc',
     surface: '#ffffff',
     surfaceHover: '#f1f5f9',
-    
+
     // Text colors
     textPrimary: '#1e293b',
     textSecondary: '#64748b',
     textTertiary: '#94a3b8',
     textInverse: '#ffffff',
-    
+
     // Border colors
     border: '#e2e8f0',
     borderLight: '#f1f5f9',
     borderDark: '#cbd5e1',
   },
-  
+
   typography: {
     // Font sizes
     xs: 12,
@@ -67,19 +67,19 @@ export const theme = {
     '2xl': 24,
     '3xl': 30,
     '4xl': 36,
-    
+
     // Font weights
     normal: '400' as const,
     medium: '500' as const,
     semibold: '600' as const,
     bold: '700' as const,
-    
+
     // Line heights
     tight: 1.25,
     lineHeight: 1.5,
     relaxed: 1.75,
   },
-  
+
   spacing: {
     // Spacing scale
     0: 0,
@@ -98,7 +98,7 @@ export const theme = {
     20: 80,
     24: 96,
   },
-  
+
   borderRadius: {
     none: 0,
     sm: 4,
@@ -109,7 +109,7 @@ export const theme = {
     '2xl': 24,
     full: 9999,
   },
-  
+
   shadows: {
     sm: {
       shadowColor: '#000',
@@ -140,7 +140,7 @@ export const theme = {
       elevation: 12,
     },
   },
-  
+
   // Component-specific styles
   components: {
     card: {
@@ -153,7 +153,7 @@ export const theme = {
       shadowRadius: 8,
       elevation: 4,
     },
-    
+
     button: {
       primary: {
         backgroundColor: '#6366f1',
@@ -168,7 +168,7 @@ export const theme = {
         shadowRadius: 2,
         elevation: 1,
       },
-      
+
       secondary: {
         backgroundColor: '#ffffff',
         borderRadius: 12,
@@ -179,7 +179,7 @@ export const theme = {
         alignItems: 'center',
         justifyContent: 'center',
       },
-      
+
       outline: {
         backgroundColor: 'transparent',
         borderRadius: 12,
@@ -191,7 +191,7 @@ export const theme = {
         justifyContent: 'center',
       },
     },
-    
+
     input: {
       backgroundColor: '#f8fafc',
       borderRadius: 12,
@@ -202,7 +202,7 @@ export const theme = {
       borderWidth: 1,
       borderColor: '#e2e8f0',
     },
-    
+
     tab: {
       active: {
         borderBottomWidth: 2,
@@ -212,17 +212,45 @@ export const theme = {
   },
 };
 
-// Helper functions
-export const getComplianceColor = (compliance: string) => {
+// ─── Compliance (DepEd GREEN / YELLOW / RED) ──────────────────────────
+// One vocabulary and one palette for every screen. The shades are dark enough for
+// white text (≥ 4.5:1 contrast, WCAG AA).
+export const complianceColors = {
+  GREEN: '#047857',
+  YELLOW: '#b45309',
+  RED: '#b91c1c',
+  UNKNOWN: '#64748b',
+};
+
+export const getComplianceColor = (compliance: string) =>
+  complianceColors[compliance as keyof typeof complianceColors] ??
+  complianceColors.UNKNOWN;
+
+/** Translation key for the DepEd label: "Always available" / "Sometimes available" / "Not allowed". */
+export const getComplianceLabelKey = (compliance: string) => {
   switch (compliance) {
     case 'GREEN':
-      return theme.colors.success;
+      return 'alwaysAvailable';
     case 'YELLOW':
-      return theme.colors.warning;
+      return 'sometimesAvailable';
     case 'RED':
-      return theme.colors.error;
+      return 'notAllowed';
     default:
-      return theme.colors.gray400;
+      return 'noData';
+  }
+};
+
+/** Ionicons name for a compliance status (paired with text, never shown alone). */
+export const getComplianceIcon = (compliance: string) => {
+  switch (compliance) {
+    case 'GREEN':
+      return 'checkmark-circle';
+    case 'YELLOW':
+      return 'alert-circle';
+    case 'RED':
+      return 'close-circle';
+    default:
+      return 'help-circle';
   }
 };
 
@@ -239,4 +267,4 @@ export const getComplianceEmoji = (compliance: string) => {
   }
 };
 
-export default theme; 
+export default theme;
