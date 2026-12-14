@@ -15,6 +15,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Pin Node: without this Render picks the newest release matching "engines".
+      - key: NODE_VERSION
+        value: "22"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -38,6 +41,8 @@ services:
         name: Cache-Control
         value: public, max-age=31536000, immutable
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: API_URL
         fromService:
           type: web
