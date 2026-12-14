@@ -1,6 +1,6 @@
 # LabelCheck: food label compliance scanner
 
-**Live demo: [labelcheck.onrender.com](https://labelcheck.onrender.com)**, no install needed. It opens in any browser; on a phone it runs full screen.
+**Live demo: [labelcheck-gvim.onrender.com](https://labelcheck-gvim.onrender.com)**, no install needed. It opens in any browser; on a phone it runs full screen.
 
 LabelCheck reads a packaged food's nutrition label with OCR and rates it against the Philippine Department of
 Education's healthy food guidelines for school canteens
@@ -23,7 +23,7 @@ backed by a Node.js API.
 
 ## Try the demo
 
-1. Open the [live demo](https://labelcheck.onrender.com). The free server sleeps when idle, so the **first request can take up to a minute** (the app tells you when it's waking up).
+1. Open the [live demo](https://labelcheck-gvim.onrender.com). The free server sleeps when idle, so the **first request can take up to a minute** (the app tells you when it's waking up).
 2. Tap **Continue as Guest**, or use the one-tap **School admin** / **Superadmin** demo accounts.
 3. Go to **Scan**, pick a sample label (or upload a photo of a real one), and tap **Analyze**.
 
@@ -112,7 +112,7 @@ JSON) or put `gcv_key.json` in `LabelCheckServer/`. Never commit it; it's alread
 
 1. Create a free Postgres database on [Neon](https://neon.tech) and copy its connection string.
 2. On [Render](https://render.com), choose **New → Blueprint**, select this repository, and paste the connection string into `DATABASE_URL`.
-3. Render builds the API and the web app. The web app reaches the API automatically through `render.yaml`.
+3. Render builds the API and the web app. If your API's URL isn't `labelcheck-server.onrender.com`, set the web app's `API_URL` in `render.yaml` to it.
 
 ## License
 

@@ -43,11 +43,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # The API's public URL. (fromService "host" gives Render's private
+      # hostname, which browsers can't reach.) Change it if your service URL differs.
       - key: API_URL
-        fromService:
-          type: web
-          name: labelcheck-server
-          property: host
+        value: https://labelcheck-server.onrender.com
       - key: DEMO_MODE
         value: "true"
       - key: DEMO_PASSWORD
