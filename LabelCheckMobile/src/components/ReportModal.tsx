@@ -8,11 +8,11 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  Alert,
   Dimensions,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { theme } from '../styles/theme';
-import { scanAPI } from '../services/api';
+import { appendImage, scanAPI } from '../services/api';
 import { LocationService } from '../services/locationService';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -146,13 +146,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
       
       // Add image file with better error handling
       try {
-      const imageFile = {
-        uri: productImage,
-        type: 'image/jpeg',
-        name: 'product-image.jpg',
-      };
-      formData.append('image', imageFile as any);
-        console.log('FormData created successfully');
+        await appendImage(formData, 'image', productImage, 'product-image.jpg');
       } catch (imageError) {
         console.error('Error creating image file:', imageError);
         Alert.alert('Error', 'Failed to process image file');

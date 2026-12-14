@@ -24,6 +24,9 @@ const initializeDatabase = async () => {
     if (shouldSeedDefaults) {
       await createDefaultUsers();
     }
+    if (process.env.DEMO_MODE === 'true') {
+      await createDemoData();
+    }
     
     console.log('Database initialization completed successfully.');
   } catch (error) {
@@ -74,6 +77,84 @@ const createDefaultUsers = async () => {
     console.error('Error creating default users:', error);
     throw error;
   }
+};
+
+// ─── Public demo data ────────────────────────────────────────────────
+// Fictional schools around San Pablo City (the map's default region), so the hosted
+// demo never shows real schools with made-up results. Idempotent: anything a demo
+// visitor deletes is restored on the next start.
+const DEMO_SCHOOLS = [
+  {
+    username: 'demo_admin',
+    school: 'Demo Elementary School A',
+    location: '14.0720, 121.3190',
+    scans: [
+      { foodName: 'Plain crackers (demo)', productCategory: 'Food', values: { totalCarb: 8, sodium: 110, satFat: 1, transFat: 0 } },
+      { foodName: 'Oatmeal cookies (demo)', productCategory: 'Food', values: { totalCarb: 15, sodium: 150, satFat: 2, transFat: 0 } },
+    ],
+  },
+  {
+    username: 'demo_school_b',
+    school: 'Demo Elementary School B',
+    location: '14.0600, 121.3350',
+    scans: [
+      { foodName: 'Chocolate wafer (demo)', productCategory: 'Food', values: { totalCarb: 28, sodium: 95, satFat: 6, transFat: 0.5 } },
+    ],
+  },
+  {
+    username: 'demo_school_c',
+    school: 'Demo Elementary School C',
+    location: '14.0810, 121.3420',
+    scans: [
+      { foodName: 'Unsweetened soy milk (demo)', productCategory: 'Beverage', values: { totalCarb: 4, sodium: 90, satFat: 0.5, transFat: 0 } },
+    ],
+  },
+  {
+    username: 'demo_school_d',
+    school: 'Demo Elementary School D',
+    location: '14.0530, 121.3150',
+    scans: [],
+  },
+];
+
+const createDemoData = async () => {
+  const { classifyOverall } = require('../classify');
+  const crypto = require('crypto');
+  const demoPassword = process.env.DEMO_PASSWORD || 'labelcheck-demo';
+
+  const superadmin = await User.findOne({ where: { username: 'demo_superadmin' } });
+  if (!superadmin) {
+    await User.create({ username: 'demo_superadmin', password: demoPassword, role: 'superadmin' });
+  }
+
+  for (const demo of DEMO_SCHOOLS) {
+    let admin = await User.findOne({ where: { username: demo.username } });
+    if (!admin) {
+      admin = await User.create({
+        username: demo.username,
+        // Only demo_admin is a login shown to visitors; the other schools get a random password.
+        password: demo.username === 'demo_admin' ? demoPassword : crypto.randomBytes(16).toString('hex'),
+        role: 'admin',
+        school: demo.school,
+        location: demo.location,
+      });
+    }
+    const existingScans = await ScanHistory.count({ where: { school: demo.school } });
+    if (existingScans === 0) {
+      for (const [i, scan] of demo.scans.entries()) {
+        const { individual, overall } = classifyOverall(scan.values);
+        await ScanHistory.create({
+          userId: admin.id,
+          school: demo.school,
+          foodName: scan.foodName,
+          productCategory: scan.productCategory,
+          timestamp: new Date(Date.now() - (i + 1) * 26 * 60 * 60 * 1000),
+          scanResult: { ...scan.values, category: overall, detail: individual },
+        });
+      }
+    }
+  }
+  console.log('Demo data ready.');
 };
 
 module.exports = {

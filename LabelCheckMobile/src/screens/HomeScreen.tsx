@@ -5,20 +5,19 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
-  Image,
   Dimensions,
   Linking,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { useNavigation } from '@react-navigation/native';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
-import theme from '../styles/theme';
+import theme, { complianceColors } from '../styles/theme';
 
 const { width } = Dimensions.get('window');
 
 const HomeScreen: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigation = useNavigation();
   const [activeTab, setActiveTab] = useState('deped');
   const { t } = useLanguage();
@@ -31,6 +30,10 @@ const HomeScreen: React.FC = () => {
     navigation.navigate('History' as never);
   };
 
+  const navigateToAllHistory = () => {
+    navigation.navigate('History' as never);
+  };
+
   const navigateToReports = () => {
     navigation.navigate('Reports' as never);
   };
@@ -39,9 +42,6 @@ const HomeScreen: React.FC = () => {
     navigation.navigate('Map' as never);
   };
 
-  const navigateToMore = () => {
-    navigation.navigate('More' as never);
-  };
 
   const openDepEdGuidelines = async () => {
     const url = 'https://www.deped.gov.ph/wp-content/uploads/2017/03/DO_s2017_013.pdf';
@@ -56,11 +56,11 @@ const HomeScreen: React.FC = () => {
   const getRoleDisplayName = (role: string) => {
     switch (role) {
       case 'superadmin':
-        return 'Super Administrator';
+        return t('roleSuperadmin');
       case 'admin':
-        return 'School Administrator';
+        return t('roleAdmin');
       case 'anonymous':
-        return 'Guest User';
+        return t('roleGuest');
       default:
         return role;
     }
@@ -81,48 +81,48 @@ const HomeScreen: React.FC = () => {
       <Text style={styles.sectionTitle}>{t('quickActions')}</Text>
       
       <View style={styles.actionGrid}>
-        <TouchableOpacity style={styles.actionCard} onPress={user?.role === 'superadmin' ? navigateToScan : navigateToScan}>
+        <TouchableOpacity style={styles.actionCard} onPress={user?.role === 'superadmin' ? navigateToAllHistory : navigateToScan} accessibilityRole="button">
           <View style={styles.actionIcon}>
             <Text style={styles.actionIconText}>{user?.role === 'superadmin' ? '📜' : '📷'}</Text>
           </View>
-          <Text style={styles.actionTitle}>{user?.role === 'superadmin' ? 'History' : 'Scan Label'}</Text>
+          <Text style={styles.actionTitle}>{user?.role === 'superadmin' ? t('history') : t('scanLabel')}</Text>
           <Text style={styles.actionDescription}>{user?.role === 'superadmin' ? t('viewPastScans') : t('analyzeNutrition')}</Text>
         </TouchableOpacity>
 
         {user?.role === 'superadmin' ? (
-          <TouchableOpacity style={styles.actionCard} onPress={navigateToReports}>
+          <TouchableOpacity style={styles.actionCard} onPress={navigateToReports} accessibilityRole="button">
             <View style={styles.actionIcon}>
               <Text style={styles.actionIconText}>📋</Text>
             </View>
-            <Text style={styles.actionTitle}>Reports</Text>
-            <Text style={styles.actionDescription}>Guest reports</Text>
+            <Text style={styles.actionTitle}>{t('reports')}</Text>
+            <Text style={styles.actionDescription}>{t('guestReports')}</Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity style={styles.actionCard} onPress={navigateToHistory}>
+          <TouchableOpacity style={styles.actionCard} onPress={navigateToHistory} accessibilityRole="button">
             <View style={styles.actionIcon}>
               <Text style={styles.actionIconText}>📜</Text>
             </View>
-            <Text style={styles.actionTitle}>History</Text>
+            <Text style={styles.actionTitle}>{t('history')}</Text>
             <Text style={styles.actionDescription}>{t('viewPastScans')}</Text>
           </TouchableOpacity>
         )}
 
         {(user?.role === 'superadmin' || user?.role === 'anonymous') && (
-          <TouchableOpacity style={styles.actionCard} onPress={navigateToMap}>
+          <TouchableOpacity style={styles.actionCard} onPress={navigateToMap} accessibilityRole="button">
             <View style={styles.actionIcon}>
               <Text style={styles.actionIconText}>🗺️</Text>
             </View>
-            <Text style={styles.actionTitle}>Map</Text>
+            <Text style={styles.actionTitle}>{t('map')}</Text>
             <Text style={styles.actionDescription}>{t('schoolLocations')}</Text>
           </TouchableOpacity>
         )}
 
         {user?.role === 'superadmin' && (
-          <TouchableOpacity style={styles.actionCard} onPress={() => navigation.navigate('Schools' as never)}>
+          <TouchableOpacity style={styles.actionCard} onPress={() => navigation.navigate('Schools' as never)} accessibilityRole="button">
             <View style={styles.actionIcon}>
               <Text style={styles.actionIconText}>🏫</Text>
             </View>
-            <Text style={styles.actionTitle}>Schools</Text>
+            <Text style={styles.actionTitle}>{t('schools')}</Text>
             <Text style={styles.actionDescription}>{t('manageSchools')}</Text>
           </TouchableOpacity>
         )}
@@ -141,7 +141,7 @@ const HomeScreen: React.FC = () => {
           onPress={() => setActiveTab('deped')}
         >
           <Text style={[styles.tabText, activeTab === 'deped' && styles.activeTabText]}>
-            DepEd Order
+            {t('tabDepEdOrder')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity 
@@ -149,7 +149,7 @@ const HomeScreen: React.FC = () => {
           onPress={() => setActiveTab('categories')}
         >
           <Text style={[styles.tabText, activeTab === 'categories' && styles.activeTabText]}>
-            Categories
+            {t('tabCategories')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity 
@@ -157,7 +157,7 @@ const HomeScreen: React.FC = () => {
           onPress={() => setActiveTab('examples')}
         >
           <Text style={[styles.tabText, activeTab === 'examples' && styles.activeTabText]}>
-            Examples
+            {t('tabExamples')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -168,7 +168,7 @@ const HomeScreen: React.FC = () => {
           <View>
             <Text style={styles.tabContentTitle}>DepEd Order No. 13 s. 2017</Text>
             <Text style={styles.tabContentText}>
-              Guidelines on Healthy Food and Beverage Choices in Schools and in DepEd Offices
+              {t('depedOrderTitle')}
             </Text>
             <TouchableOpacity style={styles.linkButton} onPress={openDepEdGuidelines}>
               <Text style={styles.linkButtonText}>📄 {t('readFullDoc')}</Text>
@@ -181,7 +181,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.tabContentTitle}>{t('foodCategories')}</Text>
             
             <View style={styles.categoryItem}>
-              <View style={[styles.categoryIndicator, { backgroundColor: '#10b981' }]} />
+              <View style={[styles.categoryIndicator, { backgroundColor: complianceColors.GREEN }]} />
               <View style={styles.categoryContent}>
                 <Text style={styles.categoryTitle}>GREEN - {t('alwaysAvailable')}</Text>
                 <Text style={styles.categoryDescription}>{t('alwaysAvailableDesc')}</Text>
@@ -189,7 +189,7 @@ const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.categoryItem}>
-              <View style={[styles.categoryIndicator, { backgroundColor: '#f59e0b' }]} />
+              <View style={[styles.categoryIndicator, { backgroundColor: complianceColors.YELLOW }]} />
               <View style={styles.categoryContent}>
                 <Text style={styles.categoryTitle}>YELLOW - {t('sometimesAvailable')}</Text>
                 <Text style={styles.categoryDescription}>{t('sometimesAvailableDesc')}</Text>
@@ -197,7 +197,7 @@ const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.categoryItem}>
-              <View style={[styles.categoryIndicator, { backgroundColor: '#ef4444' }]} />
+              <View style={[styles.categoryIndicator, { backgroundColor: complianceColors.RED }]} />
               <View style={styles.categoryContent}>
                 <Text style={styles.categoryTitle}>RED - {t('notAllowed')}</Text>
                 <Text style={styles.categoryDescription}>{t('notAllowedDesc')}</Text>
@@ -211,7 +211,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.tabContentTitle}>{t('exampleFoods')}</Text>
             
             <View style={styles.exampleItem}>
-              <View style={[styles.exampleImage, { backgroundColor: '#10b981' }]}>
+              <View style={[styles.exampleImage, { backgroundColor: complianceColors.GREEN }]}>
                 <Text style={styles.exampleImageText}>🥗</Text>
               </View>
               <View style={styles.exampleContent}>
@@ -221,21 +221,21 @@ const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.exampleItem}>
-              <View style={[styles.exampleImage, { backgroundColor: '#f59e0b' }]}>
+              <View style={[styles.exampleImage, { backgroundColor: complianceColors.YELLOW }]}>
                 <Text style={styles.exampleImageText}>🍪</Text>
               </View>
               <View style={styles.exampleContent}>
-                <Text style={styles.exampleTitle}>Low-fat Cookies</Text>
+                <Text style={styles.exampleTitle}>{t('lowFatCookies')}</Text>
                 <Text style={styles.exampleDescription}>YELLOW - {t('sometimesAvailable')}</Text>
               </View>
             </View>
 
             <View style={styles.exampleItem}>
-              <View style={[styles.exampleImage, { backgroundColor: '#ef4444' }]}>
+              <View style={[styles.exampleImage, { backgroundColor: complianceColors.RED }]}>
                 <Text style={styles.exampleImageText}>🍫</Text>
               </View>
               <View style={styles.exampleContent}>
-                <Text style={styles.exampleTitle}>Chocolate Candies</Text>
+                <Text style={styles.exampleTitle}>{t('chocolateCandies')}</Text>
                 <Text style={styles.exampleDescription}>RED - {t('notAllowed')}</Text>
               </View>
             </View>
@@ -252,8 +252,8 @@ const HomeScreen: React.FC = () => {
         {t('guestHelpReport')}
       </Text>
       
-      <TouchableOpacity style={styles.wizardButton} onPress={navigateToScan}>
-        <Text style={styles.wizardButtonText}>📷 Start Report Wizard</Text>
+      <TouchableOpacity style={styles.wizardButton} onPress={navigateToScan} accessibilityRole="button">
+        <Text style={styles.wizardButtonText}>📷 {t('scanAProduct')}</Text>
       </TouchableOpacity>
       
       <Text style={styles.anonymousNote}>
@@ -267,11 +267,9 @@ const HomeScreen: React.FC = () => {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.welcomeSection}>
-          <Text style={styles.welcomeTitle}>Welcome back!</Text>
+          <Text style={styles.welcomeTitle}>{user?.role === 'anonymous' ? t('welcome') : t('welcomeBack')}</Text>
           <Text style={styles.welcomeSubtitle}>{getRoleDisplayName(user?.role || '')}</Text>
-          {user?.school && (
-            <Text style={styles.schoolName}>{user.school}</Text>
-          )}
+          {user?.school ? <Text style={styles.schoolName}>{user.school}</Text> : null}
         </View>
         <View style={styles.userAvatar}>
           <Text style={styles.avatarText}>

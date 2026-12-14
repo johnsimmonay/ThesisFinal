@@ -1,13 +1,47 @@
 import axios from 'axios';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const API_BASE_URL = 'https://thesisfinal-grii.onrender.com';
+// The web build injects API_URL at build time (see web/webpack.config.js).
+// Native builds use the hosted demo server.
+let BUILD_API_URL;
+try {
+  BUILD_API_URL = process.env.API_URL; // replaced with a literal by webpack's DefinePlugin
+} catch {
+  BUILD_API_URL = undefined;
+}
+export const API_BASE_URL = BUILD_API_URL || 'https://labelcheck-server.onrender.com';
+
+// The demo server runs on a free tier that sleeps when idle; waking it can take ~50 s.
+const DEFAULT_TIMEOUT_MS = 70000;
+const SCAN_TIMEOUT_MS = 120000;
 
 // Create axios instance
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: DEFAULT_TIMEOUT_MS,
 });
+
+// Append a local image to multipart form data. Native uploads take a { uri, type, name }
+// object; browsers need a real Blob, so the object/asset URL is fetched first.
+export const appendImage = async (formData, field, uri, filename) => {
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(uri)).blob();
+    formData.append(field, blob, filename);
+  } else {
+    formData.append(field, { uri, type: 'image/jpeg', name: filename });
+  }
+};
+
+// Browsers must set the multipart boundary themselves, so only set the header on native.
+const multipartHeaders = () =>
+  Platform.OS === 'web' ? {} : { 'Content-Type': 'multipart/form-data' };
+
+// Lightweight health check, used to detect (and explain) a sleeping demo server.
+export const pingServer = async () => {
+  await api.get('/ping', { timeout: DEFAULT_TIMEOUT_MS });
+  return true;
+};
 
 // Request interceptor to add auth token
 api.interceptors.request.use(
@@ -108,17 +142,17 @@ export const authAPI = {
 export const scanAPI = {
   scanImage: async (imageUri) => {
     const formData = new FormData();
-    formData.append('labelImage', {
-      uri: imageUri,
-      type: 'image/jpeg',
-      name: 'label.jpg',
-    });
+    await appendImage(formData, 'labelImage', imageUri, 'label.jpg');
 
     const response = await api.post('/scan', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      headers: multipartHeaders(),
+      timeout: SCAN_TIMEOUT_MS,
     });
+    return response.data;
+  },
+  // Re-classify nutrient values the user entered or corrected by hand.
+  classify: async (values) => {
+    const response = await api.post('/classify', values);
     return response.data;
   },
   getHistory: async () => {
@@ -158,9 +192,8 @@ export const scanAPI = {
   
   submitReport: async (formData) => {
     const response = await api.post('/reports/submit', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      headers: multipartHeaders(),
+      timeout: SCAN_TIMEOUT_MS,
     });
     return response.data;
   },

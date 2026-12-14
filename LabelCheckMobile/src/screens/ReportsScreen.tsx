@@ -6,14 +6,14 @@ import {
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Modal,
   ScrollView,
   Image,
   Dimensions,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { useIsFocused } from '@react-navigation/native';
-import { theme, getComplianceColor, getComplianceEmoji } from '../styles/theme';
+import { theme, getComplianceColor, getComplianceEmoji, getComplianceLabelKey } from '../styles/theme';
 import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, API_BASE_URL } from '../services/api';
 
@@ -159,7 +159,7 @@ const ReportsScreen: React.FC = () => {
         </Text>
         <Text style={styles.detailText}>
           <Text style={styles.detailLabel}>Category: </Text>
-          {getComplianceEmoji(item.scanResult.category)} {item.scanResult.category}
+          {getComplianceEmoji(item.scanResult.category)} {t(getComplianceLabelKey(item.scanResult.category))}
         </Text>
       </View>
     </TouchableOpacity>
@@ -358,7 +358,7 @@ const ReportsScreen: React.FC = () => {
                     </Text>
                     <Text style={styles.detailText}>
                       <Text style={styles.detailLabel}>Category: </Text>
-                      {getComplianceEmoji(selectedReport.scanResult.category)} {selectedReport.scanResult.category}
+                      {getComplianceEmoji(selectedReport.scanResult.category)} {t(getComplianceLabelKey(selectedReport.scanResult.category))}
                     </Text>
                     <Text style={styles.detailText}>
                       <Text style={styles.detailLabel}>School: </Text>

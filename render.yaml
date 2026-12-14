@@ -1,11 +1,48 @@
+# Render Blueprint: deploys the API and the web app (New → Blueprint → pick this repo).
+# The database lives on Neon (free Postgres that does not expire); paste its
+# connection string into DATABASE_URL when Render asks for it.
 services:
+  # API: Express + OCR (tesseract.js; Google Cloud Vision if GOOGLE_APPLICATION_CREDENTIALS_JSON is set)
   - type: web
     name: labelcheck-server
-    env: node
-    buildCommand: npm install
+    runtime: node
+    plan: free
+    rootDir: LabelCheckServer
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
+    healthCheckPath: /ping
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 3000
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Seeds fictional demo schools and the public demo accounts on every start.
+      - key: DEMO_MODE
+        value: "true"
+      # Public by design: shown as one-tap sign-in buttons in the web demo.
+      - key: DEMO_PASSWORD
+        value: labelcheck-demo
+
+  # Web app: the React Native app compiled with react-native-web
+  - type: web
+    name: labelcheck
+    runtime: static
+    rootDir: LabelCheckMobile
+    buildCommand: npm ci && npm run build:web
+    staticPublishPath: web-build
+    headers:
+      - path: /static/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    envVars:
+      - key: API_URL
+        fromService:
+          type: web
+          name: labelcheck-server
+          property: host
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_PASSWORD
+        value: labelcheck-demo

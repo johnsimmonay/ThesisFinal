@@ -4,12 +4,10 @@ const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
 const sharp = require('sharp');
-const vision = require('@google-cloud/vision');
-const path = require('path');
 const stringSimilarity = require('string-similarity');
 
-const categories = require('./categories');
-const classifySingleNutrient = require('./classifySingle');
+const { classifyOverall, getThresholds, NUTRIENTS } = require('./classify');
+const ocr = require('./ocr');
 const { initializeDatabase, User, ScanHistory } = require('./models');
 const authRoutes = require('./routes/auth');
 const reportsRoutes = require('./routes/reports');
@@ -17,34 +15,6 @@ const { authenticateToken, requireRole } = require('./middleware/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-
-// Initialize Google Cloud Vision client
-let gcvClient;
-
-try {
-  if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
-    const credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
-    gcvClient = new vision.ImageAnnotatorClient({
-      credentials: credentials,
-      projectId: credentials.project_id
-    });
-    console.log('Google Cloud Vision client initialized with environment credentials');
-  } else if (process.env.GCV_KEY_FILE) {
-    gcvClient = new vision.ImageAnnotatorClient({
-      keyFilename: process.env.GCV_KEY_FILE,
-    });
-    console.log('Google Cloud Vision client initialized with file path');
-  } else {
-    gcvClient = new vision.ImageAnnotatorClient({
-      keyFilename: path.join(__dirname, 'gcv_key.json'),
-    });
-    console.log('Google Cloud Vision client initialized with default file');
-  }
-} catch (error) {
-  console.error('Failed to initialize Google Cloud Vision client:', error.message);
-  console.error('Please check your GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable');
-  process.exit(1);
-}
 
 app.use(cors());
 app.use(express.json());
@@ -56,11 +26,25 @@ app.use('/auth', authRoutes);
 app.use('/reports', reportsRoutes);
 
 // Configure multer
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // ═══════════════════════════════════════════════════════════════════
 // ENHANCED EXTRACTION HELPERS
 // ═══════════════════════════════════════════════════════════════════
+
+/**
+ * Fix common OCR misreads on a single line before extraction:
+ *  - letter "O" used for zero in front of a unit ("Trans Fat Og" → "0g")
+ *  - "g" read as "9" on gram-nutrient lines with no unit left ("Trans Fat 0.59" → "0.5g")
+ */
+const GRAM_NUTRIENT_LINE = /(fat|carb|sugar|fiber|fibre|protein)/i;
+function normalizeOcrLine(line) {
+  let out = line.replace(/\b[Oo](?=(?:[.,]\d+)?\s*m?g\b)/g, '0');
+  if (GRAM_NUTRIENT_LINE.test(out) && !/\d\s*m?g\b/i.test(out)) {
+    out = out.replace(/(\d+(?:\.\d+)?)9(?=\s*(?:\d+\s*%.*)?$)/, '$1g');
+  }
+  return out;
+}
 
 /**
  * Enhanced fuzzy line finder with direct substring matching
@@ -298,13 +282,11 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
       .resize({ width: 1000, fit: sharp.fit.inside })
       .toBuffer();
 
-    // ─── 2) Perform OCR via Google Cloud Vision ────────────────────
-    const [result] = await gcvClient.textDetection({ image: { content: buffer } });
-    const text = result.fullTextAnnotation?.text || '';
-    const textAnnotations = result.textAnnotations || [];
-    
+    // ─── 2) Perform OCR (Google Cloud Vision, or tesseract.js fallback) ─
+    const { text, textAnnotations, provider } = await ocr.recognize(buffer);
+
     console.log('\n' + '='.repeat(60));
-    console.log('GCV OCR TEXT:');
+    console.log(`OCR TEXT (${provider}):`);
     console.log('='.repeat(60));
     console.log(text);
     console.log('='.repeat(60) + '\n');
@@ -319,7 +301,7 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
     }
 
     // ─── 4) Split into lines ────────────────────────────────────────
-    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+    const lines = text.split('\n').map(l => normalizeOcrLine(l.trim())).filter(Boolean);
 
     // ─── 5) Extract each nutrient using multi-stage extraction ──────
     const totalCarb = extractNutrient(
@@ -406,6 +388,8 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
       },
       category: overall,
       detail:   individual,
+      thresholds: getThresholds(),
+      ocrProvider: provider,
       user: {
         id: req.user.id,
         username: req.user.username,
@@ -415,7 +399,7 @@ app.post('/scan', authenticateToken, upload.single('labelImage'), async (req, re
     };
 
     // Add warning if some fields are missing
-    if (missingFields.length > 0 && missingFields.length <= 2 && presentFields.length > 0) {
+    if (missingFields.length > 0 && presentFields.length > 0) {
       responseData.warning = 'Some fields are missing';
       responseData.missingFields = missingFields;
     }
@@ -537,28 +521,30 @@ app.get('/ping', (req, res) => {
   res.json({ message: 'pong' });
 });
 
+// Re-classify values the user entered or corrected by hand (same thresholds as /scan).
+app.post('/classify', authenticateToken, (req, res) => {
+  const values = {};
+  for (const key of NUTRIENTS) {
+    const raw = req.body?.[key];
+    if (raw === null || raw === undefined || raw === '') {
+      values[key] = null;
+      continue;
+    }
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num < 0) {
+      return res.status(400).json({ error: `Invalid value for ${key}`, message: `${key} must be a number of 0 or more.` });
+    }
+    values[key] = num;
+  }
+  const { individual, overall } = classifyOverall(values);
+  const compliance = {};
+  for (const key of NUTRIENTS) compliance[key] = individual[key] === 'GREEN';
+  res.json({ ...values, compliance, category: overall, detail: individual, thresholds: getThresholds() });
+});
+
 // ═══════════════════════════════════════════════════════════════════
 // CLASSIFICATION LOGIC
 // ═══════════════════════════════════════════════════════════════════
-
-const severity = { GREEN: 1, YELLOW: 2, RED: 3, UNCLASSIFIED: 0 };
-
-function classifyOverall({ totalCarb, sodium, satFat, transFat }) {
-  const individual = {
-    totalCarb: classifySingleNutrient(totalCarb, 'totalCarb'),
-    sodium:    classifySingleNutrient(sodium,    'sodium'),
-    satFat:    classifySingleNutrient(satFat,    'satFat'),
-    transFat:  classifySingleNutrient(transFat,  'transFat'),
-  };
-
-  const worst = Object.values(individual).reduce(
-    (worstCat, currentCat) =>
-      severity[currentCat] > severity[worstCat] ? currentCat : worstCat,
-    'GREEN'
-  );
-
-  return { individual, overall: worst };
-}
 
 // ═══════════════════════════════════════════════════════════════════
 // SERVER INITIALIZATION
@@ -570,6 +556,7 @@ async function startServer() {
     
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
+      ocr.warmUp();
     });
   } catch (error) {
     console.error('Failed to start server:', error);

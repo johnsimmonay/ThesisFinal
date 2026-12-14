@@ -1,7 +1,12 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 
-const JWT_SECRET = process.env.JWT_SECRET || '8ffbdebacc33af8a4214a86b964939308464884a581b392feb50b7541968ed24';
+// In production the secret must come from the environment. A random per-process secret is used
+// in development so no secret is ever committed (tokens are invalidated on restart).
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production');
+}
+const JWT_SECRET = process.env.JWT_SECRET || require('crypto').randomBytes(32).toString('hex');
 
 const authenticateToken = async (req, res, next) => {
   const authHeader = req.headers['authorization'];

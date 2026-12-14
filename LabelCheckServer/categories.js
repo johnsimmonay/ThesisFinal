@@ -1,4 +1,8 @@
 // LabelCheckServer/categories.js
+//
+// DepEd Order No. 13 s. 2017 nutrient thresholds, checked in order (first match wins).
+// Bounds are inclusive. Because GREEN is checked first, a value equal to a GREEN `max`
+// is GREEN; anything above it falls through to YELLOW, then RED.
 
 module.exports = [
   {
@@ -18,7 +22,8 @@ module.exports = [
   {
     name: 'RED',
     satFat:   { min: 5           },
-    transFat: { max: 0           },
+    // Any trans fat above 0 g is RED (GREEN/YELLOW already caught exactly 0).
+    transFat: { min: 0           },
     totalCarb:{ min: 20          },
     sodium:   { min: 200         }
   }

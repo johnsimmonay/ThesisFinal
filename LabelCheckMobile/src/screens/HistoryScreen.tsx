@@ -1,22 +1,22 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  FlatList, 
-  ActivityIndicator, 
-  Dimensions, 
-  TouchableOpacity, 
-  Alert, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  Dimensions,
+  TouchableOpacity,
   Modal,
   TextInput,
-  ScrollView
+  ScrollView,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { scanAPI, storage, authAPI } from '../services/api';
 import { useIsFocused, useRoute, RouteProp } from '@react-navigation/native';
-import { theme, getComplianceColor, getComplianceEmoji } from '../styles/theme';
+import { theme, getComplianceColor, getComplianceEmoji, getComplianceLabelKey } from '../styles/theme';
 
 const { width, height } = Dimensions.get('window');
 
@@ -408,7 +408,7 @@ const HistoryScreen: React.FC = () => {
           </View>
           <View style={[styles.statusBadge, { backgroundColor: color }]}>
             <Text style={styles.statusText}>
-              {getComplianceEmoji(category)} {category}
+              {getComplianceEmoji(category)} {t(getComplianceLabelKey(category))}
             </Text>
           </View>
         </View>
@@ -699,7 +699,7 @@ const HistoryScreen: React.FC = () => {
                     styles.colorCheckboxText,
                     isSelected && styles.colorCheckboxTextSelected
                   ]}>
-                    {getComplianceEmoji(color)} {color}
+                    {getComplianceEmoji(color)} {t(getComplianceLabelKey(color))}
                   </Text>
                 </TouchableOpacity>
               );
@@ -816,7 +816,7 @@ const HistoryScreen: React.FC = () => {
                       return (
                         <View style={[styles.statusBadge, { backgroundColor: color }]}>
                           <Text style={styles.statusText}>
-                            {getComplianceEmoji(category)} {category}
+                            {getComplianceEmoji(category)} {t(getComplianceLabelKey(category))}
                           </Text>
                         </View>
                       );

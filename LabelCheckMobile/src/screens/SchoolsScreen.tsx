@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  FlatList, 
-  ActivityIndicator, 
-  TouchableOpacity, 
-  Alert,
-  ScrollView 
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { useNavigation } from '@react-navigation/native';
+import { useLanguage } from '../contexts/LanguageContext';
+import { complianceColors } from '../styles/theme';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { authAPI } from '../services/api';
 import SchoolManagementModal from '../components/SchoolManagementModal';
@@ -41,9 +42,9 @@ interface SchoolData {
 
 const SchoolsScreen: React.FC = () => {
   const navigation = useNavigation();
+  const { t } = useLanguage();
   const [schools, setSchools] = useState<SchoolData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
   const [showManagementModal, setShowManagementModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -167,24 +168,6 @@ const SchoolsScreen: React.FC = () => {
     );
   };
 
-  const getComplianceColor = (category: string) => {
-    switch (category) {
-      case 'GREEN': return '#4CAF50';
-      case 'YELLOW': return '#FF9800';
-      case 'RED': return '#F44336';
-      default: return '#9E9E9E';
-    }
-  };
-
-  const getComplianceEmoji = (category: string) => {
-    switch (category) {
-      case 'GREEN': return '✅';
-      case 'YELLOW': return '⚠️';
-      case 'RED': return '❌';
-      default: return '❓';
-    }
-  };
-
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { 
@@ -242,16 +225,16 @@ const SchoolsScreen: React.FC = () => {
           {/* Compliance Statistics */}
           <View style={styles.complianceStats}>
             <View style={styles.statItem}>
-              <View style={[styles.statDot, { backgroundColor: '#4CAF50' }]} />
-              <Text style={styles.statText}>{item.complianceStats.green} Green</Text>
+              <View style={[styles.statDot, { backgroundColor: complianceColors.GREEN }]} />
+              <Text style={styles.statText}>{item.complianceStats.green} {t('alwaysAvailable')}</Text>
             </View>
             <View style={styles.statItem}>
-              <View style={[styles.statDot, { backgroundColor: '#FF9800' }]} />
-              <Text style={styles.statText}>{item.complianceStats.yellow} Yellow</Text>
+              <View style={[styles.statDot, { backgroundColor: complianceColors.YELLOW }]} />
+              <Text style={styles.statText}>{item.complianceStats.yellow} {t('sometimesAvailable')}</Text>
             </View>
             <View style={styles.statItem}>
-              <View style={[styles.statDot, { backgroundColor: '#F44336' }]} />
-              <Text style={styles.statText}>{item.complianceStats.red} Red</Text>
+              <View style={[styles.statDot, { backgroundColor: complianceColors.RED }]} />
+              <Text style={styles.statText}>{item.complianceStats.red} {t('notAllowed')}</Text>
             </View>
           </View>
         </TouchableOpacity>
