@@ -76,3 +76,9 @@ yarn-error.log
 
 # Web build output
 web-build/
+
+# Ruby/CocoaPods files for the iOS build (the ios/ project is not tracked).
+# Kept out of the repo so hosts like Render don't try to install Ruby gems.
+Gemfile
+Gemfile.lock
+.bundle/
